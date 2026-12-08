@@ -1,0 +1,23 @@
+services:
+  ifreetrans:
+    image: lelewin/ifreetrans:latest
+    # 想本地构建就换成下面两行
+    # build: .
+    container_name: ifreetrans
+    restart: unless-stopped
+    ports:
+      - "23123:23123"
+    environment:
+      TZ: Asia/Shanghai
+      PUID: "1000"          # 和宿主机上要读写文件的那个用户对齐（fnOS / 群晖一般就是 1000）
+      PGID: "1000"
+      # LT_PORT: "23123"    # 改容器内端口时，上面的 ports 左边也要一起改
+    volumes:
+      - ./config:/config    # 数据库、设置、头像、小图、日志；备份/恢复只动这里
+      - ./data:/data        # 上传的文件本体，按账号/月份分目录
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:23123/api/health',timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
