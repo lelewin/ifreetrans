@@ -2,7 +2,7 @@
 # 纯标准库 Python 应用，镜像里唯一的额外依赖是 ffmpeg（给「已清理」图片生成模糊小图）
 FROM python:3.12-alpine
 
-ARG VERSION=1.0.61
+ARG VERSION=1.0.62
 
 LABEL org.opencontainers.image.title="iFreeTrans" \
       org.opencontainers.image.description="局域网 / 私有部署的聊天式文件传输助手" \
@@ -39,4 +39,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:23123/api/health',timeout=4)" || exit 1
 
 ENTRYPOINT ["docker-entrypoint.sh"]
-CMD ["python3", "/app/main.py"]
+CMD []
