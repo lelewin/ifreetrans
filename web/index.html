@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<script>
+/* 主题跟随系统，可在设置里覆盖；必须在样式生效前定下来，避免闪一下 */
+(function () {
+  var d = document.documentElement, t = '';
+  try { t = localStorage.getItem('lt_theme') || ''; } catch (e) {}
+  if (t !== 'light' && t !== 'dark') {
+    t = (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+  }
+  d.setAttribute('data-theme', t);
+})();
+</script>
+<script>
+/* 反向代理挂子路径时，相对路径靠 <base> 才对 */
+(function () {
+  var p = location.pathname.replace(/\/index\.html$/, '');
+  if (p.slice(-1) !== '/') p += '/';
+  document.write('<base href="' + p + '">');
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>文件传输助手</title>
+<link rel="stylesheet" href="style.css?v=1.0.61">
+<link rel="icon" href="icon.png?v=1.0.61" type="image/png">
+</head>
+<body>
+<!-- 全屏背景层：壁纸铺在顶栏 / 输入框 / 聊天区底下，玻璃才有东西可磨 -->
+<div class="bg-layer" id="bgLayer"></div>
+
+<!-- ============ 登录 / 初始化 ============ -->
+<div id="authScreen" class="auth-wrap">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <img src="icon.png?v=1.0.61" alt="" width="56" height="56">
+    </div>
+    <h1 id="authTitle">文件传输助手</h1>
+    <p class="auth-sub" id="authSub">登录你的账号，收发只属于你的文件</p>
+    <form id="authForm" autocomplete="on">
+      <label class="field">
+        <span>用户名</span>
+        <input class="input" id="authUser" type="text" autocomplete="username" placeholder="输入用户名" required>
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input class="input" id="authPass" type="password" autocomplete="current-password" placeholder="输入密码" required>
+      </label>
+      <label class="check-row" id="rememberRow">
+        <input type="checkbox" id="authRemember"> <span>记住密码（在设置的有效期内免登录）</span>
+      </label>
+      <button class="btn btn-primary btn-block" id="authSubmit" type="submit">登录</button>
+    </form>
+    <div class="auth-err" id="authErr"></div>
+  </div>
+  <div class="auth-foot">局域网内使用 · 数据全部保存在服务端</div>
+</div>
+
+<!-- ============ 主界面 ============ -->
+<div id="app" class="app hidden">
+
+  <!-- 非局域网安全提醒 -->
+  <div id="lanWarn" class="lan-warn hidden"></div>
+
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <!-- 搜索条：点放大镜后铺满整条顶栏 -->
+    <div class="search-bar hidden" id="searchBar">
+      <button class="sb-ico" type="button" id="sbBack" title="返回">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="sb-field">
+        <svg class="sb-mag" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索消息和文件" autocomplete="off" enterkeyhint="search">
+        <button class="sb-clear hidden" type="button" id="sbClear" title="清空">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <button class="sb-cancel" type="button" id="sbCancel">取消</button>
+    </div>
+    <div class="brand">
+      <span class="brand-ico">
+        <img src="icon.png?v=1.0.61" alt="" width="32" height="32">
+      </span>
+      <span class="brand-name">文件传输助手</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="chat">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>传输</span>
+      </button>
+      <button class="tab" data-tab="library">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>文件库</span>
+      </button>
+      <button class="tab" data-tab="settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.13.6.66 1 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>
+        <span>设置</span>
+      </button>
+      <div class="dd theme-dd" id="ddTheme">
+        <button class="dd-btn theme-btn" type="button" title="切换主题">
+          <span class="theme-ico" id="themeIco"></span>
+        </button>
+        <div class="dd-menu hidden" id="themeMenu"></div>
+      </div>
+    </nav>
+    <div class="top-right">
+      <button class="icon-btn" type="button" id="btnSearch" title="搜索（Ctrl+F）">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+      </button>
+      <div class="dd user-dd" id="ddUser">
+        <button class="dd-btn user-btn" type="button" title="账号">
+          <span class="user-av" id="userAv"></span>
+        </button>
+        <div class="dd-menu hidden" id="userMenu">
+          <div class="umh">
+            <span class="umh-name" id="umhName"></span>
+          </div>
+          <div class="dd-sep"></div>
+          <button type="button" data-act="account">账户设置</button>
+          <button type="button" data-act="password">修改密码</button>
+          <button type="button" data-act="logout" class="danger">退出登录</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 搜索结果（盖住当前页面） -->
+  <div class="search-panel hidden" id="searchPanel">
+    <div class="search-filters">
+      <button class="sf active" type="button" data-type="all">全部</button>
+      <button class="sf" type="button" data-type="file">文件</button>
+      <button class="sf" type="button" data-type="text">文字</button>
+      <span class="search-count" id="searchCount"></span>
+      <button class="btn btn-sm" id="btnSrMulti" type="button" title="多选搜索结果，可批量删除文件">多选</button>
+    </div>
+    <div class="multi-bar hidden" id="srMultiBar">
+      <span class="multi-count" id="srMultiCount">已选 0 / 0</span>
+      <button class="btn btn-sm" id="btnSrAll">全选</button>
+      <button class="btn btn-sm" id="btnSrInv">反选</button>
+      <span class="multi-sp"></span>
+      <button class="btn btn-sm btn-danger" id="btnSrDel" disabled>删除</button>
+      <button class="btn btn-sm" id="btnSrDone">完成</button>
+    </div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+
+  <!-- ============ 传输（聊天） ============ -->
+  <section class="view" id="view-chat">
+    <div class="chat-list" id="chatList"></div>
+    <div class="composer">
+      <!-- 纸箱小猫：点一下 = 发送，然后吃条小鱼 -->
+      <div class="cat-wrap" id="catMascot" title="点我发送">
+        <svg class="cat-svg" viewBox="0 0 120 132" aria-hidden="true">
+          <g class="cat-flap cat-flap-l" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 89 L6 95 L3 108 L22 103 Z"/>
+          </g>
+          <g class="cat-flap cat-flap-r" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M96 89 L114 95 L117 108 L98 103 Z"/>
+          </g>
+          <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 88 L24 118 L30 126 L90 126 L96 118 L96 88"/>
+            <path d="M34.6 44.2 L30 8 L52 32"/>
+            <path d="M38 38 L37 18 L48 30" stroke-width="2.2"/>
+            <path d="M85.4 44.2 L90 8 L68 32"/>
+            <path d="M82 38 L83 18 L72 30" stroke-width="2.2"/>
+            <path d="M43.1 88 A31 31 0 1 1 76.9 88"/>
+          </g>
+          <g class="cat-eyes">
+            <circle cx="48" cy="56" r="10" fill="none" stroke="currentColor" stroke-width="3.2"/>
+            <circle cx="72" cy="56" r="10" fill="none" stroke="currentColor" stroke-width="3.2"/>
+            <ellipse cx="48.5" cy="57" rx="5" ry="6.4" fill="currentColor"/>
+            <ellipse cx="71.5" cy="57" rx="5" ry="6.4" fill="currentColor"/>
+            <circle cx="45.7" cy="52.7" r="1.9" fill="var(--bg)"/>
+            <circle cx="68.7" cy="52.7" r="1.9" fill="var(--bg)"/>
+          </g>
+          <g class="cat-eyes-happy" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+            <path d="M41 56 Q48 63 55 56"/>
+            <path d="M65 56 Q72 63 79 56"/>
+          </g>
+          <g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M24 88 L96 88"/>
+            <path d="M34 88 Q38 83 42 88" stroke-width="2.6"/>
+            <path d="M78 88 Q82 83 86 88" stroke-width="2.6"/>
+            <path d="M53 65 L67 65 L60 72 Z" stroke-width="2.6"/>
+            <g stroke-width="2.2">
+              <path d="M29 58 L11 54"/>
+              <path d="M29 64 L9 64"/>
+              <path d="M29 70 L11 74"/>
+              <path d="M91 58 L109 54"/>
+              <path d="M91 64 L111 64"/>
+              <path d="M91 70 L109 74"/>
+            </g>
+          </g>
+          <path class="cat-mouth-closed" d="M60 72 L60 76 M52 76 Q56 82 60 77 Q64 82 68 76"
+                fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+          <g class="cat-mouth-open">
+            <ellipse cx="60" cy="78.5" rx="6.5" ry="5" fill="currentColor"/>
+            <path d="M55.8 80.5 Q60 85.5 64.2 80.5" fill="var(--bg)"/>
+          </g>
+          <g class="cat-fish" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M-8 0 L-14 -4 L-14 4 Z"/>
+            <ellipse cx="0" cy="0" rx="8" ry="4.5"/>
+            <circle cx="5" cy="-1" r="0.9" fill="currentColor" stroke="none"/>
+          </g>
+        </svg>
+      </div>
+      <div class="composer-inner">
+        <button class="attach-btn" id="btnAttach" title="发送文件 / 图片 / 视频">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <input type="file" id="fileInput" multiple hidden>
+        <textarea id="msgInput" class="msg-input" rows="1" placeholder="输入消息…（超过 1000 字将自动存为 TXT 文件）"></textarea>
+        <button class="send-btn" id="btnSend" title="发送">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13m11-11-7 20-4-9-9-4z"/></svg>
+        </button>
+      </div>
+      <div class="composer-hint" id="uploadHint"></div>
+    </div>
+  </section>
+
+  <!-- ============ 文件库 ============ -->
+  <section class="view hidden" id="view-library">
+    <div class="lib-toolbar">
+      <div class="lib-title">我的文件 <span class="lib-count" id="libCount">0</span></div>
+      <div class="lib-actions">
+        <div class="dd" id="ddLibSort">
+          <button class="dd-btn" type="button">
+            <span class="dd-label" id="libSortLabel">创建时间</span>
+            <span class="dd-dir" id="btnLibDir" title="切换升序 / 降序"></span>
+            <svg class="dd-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+          </button>
+          <div class="dd-menu hidden" id="libSortMenu"></div>
+        </div>
+        <button class="btn btn-sm" id="btnMulti" title="进入多选，可批量删除">多选</button>
+      </div>
+    </div>
+    <div class="multi-bar hidden" id="multiBar">
+      <span class="multi-count" id="multiCount">已选 0 / 0</span>
+      <button class="btn btn-sm" id="btnSelAll">全选</button>
+      <button class="btn btn-sm" id="btnSelInv">反选</button>
+      <span class="multi-sp"></span>
+      <button class="btn btn-sm btn-danger" id="btnDelSel" disabled>删除</button>
+      <button class="btn btn-sm" id="btnSelDone">完成</button>
+    </div>
+    <div class="lib-summary" id="libSummary"></div>
+    <div class="lib-list" id="libList"></div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="view hidden" id="view-settings">
+    <div class="settings-wrap">
+
+      <div class="panel" id="panelAccount">
+        <div class="panel-head"><h2>账号管理</h2><div class="desc" id="accountDesc">管理员可创建、删除其他账号</div></div>
+        <div class="panel-body">
+          <div class="avatar-row" id="avatarBlock"></div>
+          <input type="file" id="avatarInput" accept="image/*" hidden>
+          <hr class="sep">
+          <div class="act-list">
+            <button class="act-row" id="rowAddUser" type="button" hidden>
+              <span class="act-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+              <span class="act-txt"><b>新建账号</b><em>给家人或朋友开一个独立账号</em></span>
+              <span class="act-go">›</span>
+            </button>
+            <button class="act-row" id="rowMyPass" type="button">
+              <span class="act-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="9.5" rx="2.2"/><path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9"/></svg></span>
+              <span class="act-txt"><b>修改密码</b><em>修改我自己的登录密码</em></span>
+              <span class="act-go">›</span>
+            </button>
+            <button class="act-row" id="rowRename" type="button">
+              <span class="act-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c.6-3.6 3.6-5.6 7.2-5.6s6.6 2 7.2 5.6"/></svg></span>
+              <span class="act-txt"><b>修改用户名</b><em id="rowRenameVal">当前：—</em></span>
+              <span class="act-go">›</span>
+            </button>
+          </div>
+          <hr class="sep">
+          <div class="user-list" id="userList"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="panelSec">
+        <div class="panel-head"><h2>访问与安全</h2></div>
+        <div class="panel-body">
+          <div class="field-row">
+            <label class="field"><span>记住密码有效期（小时）</span>
+              <input class="input" id="setSessionHours" type="number" min="0" placeholder="0"></label>
+          </div>
+          <p class="hint">勾选「记住密码」后免登录的时长；0 表示长期记住（10 年）。不勾选时关闭浏览器即需重新登录。</p>
+          <label class="switch-row"><input type="checkbox" id="setLanGuard"> 非局域网访问时弹安全提醒</label>
+          <p class="hint">局域网内访问不受打扰；从公网访问时提醒你确认令牌与 HTTPS。</p>
+        </div>
+      </div>
+
+      <div class="panel" id="panelClean">
+        <div class="panel-head"><h2>定期清理</h2><div class="desc">按天数或总容量，谁先到按谁裁；0 表示不限</div></div>
+        <div class="panel-body">
+          <div class="field-row four">
+            <label class="field"><span>保留天数</span><input class="input" id="setCleanDays" type="number" min="0" placeholder="0"></label>
+            <label class="field"><span>容量上限(MB)</span><input class="input" id="setCleanMb" type="number" min="0" placeholder="0"></label>
+            <label class="field"><span>检查间隔(小时)</span><input class="input" id="setCleanIv" type="number" min="1" placeholder="24"></label>
+            <label class="field"><span>单文件上限(MB)</span><input class="input" id="setMaxUp" type="number" min="0" placeholder="500"></label>
+          </div>
+          <label class="switch-row"><input type="checkbox" id="setThumbKeep"> 已清理的图片保留模糊小图</label>
+          <p class="hint">原图删掉后，聊天里还留一张 320px 的小图，看得出是什么画面但读不出文字、认不出细节，且不能下载或另存；保留 30 天后自动删除。</p>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnSaveSettings">保存设置</button>
+            <button class="btn btn-danger" id="btnCleanNow">立即清理</button>
+          </div>
+          <div class="usage" id="usageBox"></div>
+        </div>
+      </div>
+
+      <div class="panel" id="panelStorage">
+        <div class="panel-head"><h2>存储设置</h2><div class="desc">所有文件保存在服务端；每个账号按用户名单独建子目录</div></div>
+        <div class="panel-body">
+          <div class="field-row">
+            <label class="field grow"><span>存储目录（留空＝不修改）</span><input class="input" id="setStorage" placeholder="当前保存在：读取中…" autocomplete="off" spellcheck="false"></label>
+            <button class="btn" id="btnSaveStorage">切换并搬移</button>
+          </div>
+          <p class="hint">灰字就是现在实际保存的位置。要换到别的磁盘或共享文件夹，在这里填新的绝对路径再点「切换并搬移」，各账号的子目录会整体搬过去；留空表示保持不动。</p>
+          <div class="storage-stat" id="storageStat"></div>
+          <div class="btn-row">
+            <button class="btn" id="btnSweepText">一键整理文字</button>
+            <button class="btn btn-danger" id="btnPurgeAll">一键清除文件</button>
+          </div>
+          <p class="hint">1. 一键整理文字，会将对话框里可见文字（1000 字符内）合并成一个 txt 文件并下载本地。</p>
+          <p class="hint">2. 一键清除会永久删除当前账号的全部文件（账号与设置保留），需输入当前账号密码确认。</p>
+
+          <div class="sec"><h3>备份与恢复</h3><span class="desc">换机器、重装前先导一份</span></div>
+          <div class="btn-row">
+            <button class="btn" id="btnBackupExport" type="button">导出备份</button>
+            <button class="btn" id="btnBackupImport" type="button">恢复备份</button>
+            <input type="file" id="fileBackup" accept=".zip,application/zip" class="hidden">
+          </div>
+          <p class="hint">备份包含账号、聊天记录、文件清单和全部设置（<b>不含文件本体</b>，文件请直接备份上面的存储目录）。恢复会覆盖当前数据，恢复前自动把旧库留成 app.db.bak-时间，确认没问题后再手动删。</p>
+        </div>
+      </div>
+
+      <div class="panel" id="panelAbout">
+        <div class="panel-head"><h2>关于</h2><div class="desc">版本 v<span id="aboutVer">—</span></div></div>
+        <div class="panel-body">
+          <div class="about-links">
+            <a class="btn" id="aboutRepo" href="#" target="_blank" rel="noopener">项目地址</a>
+            <button class="btn" id="btnCheckUpdate" type="button">检查更新</button>
+            <button class="btn btn-primary hidden" id="btnApplyUpdate" type="button">立即更新</button>
+          </div>
+          <div class="about-status" id="aboutStatus">点击「检查更新」查看是否有新版本。</div>
+          <div class="about-notes hidden" id="aboutNotes"></div>
+          <p class="hint">更新在后台下载、校验后装到覆盖层，装好自动重启服务（PID 不变），聊天记录和文件都不会丢。</p>
+          <div class="field-row" style="margin-top:14px">
+            <label class="field grow"><span>下载加速源（一行一个，留空＝直连 GitHub）</span>
+              <textarea class="input" id="setUpdateMirror" rows="2" spellcheck="false" autocomplete="off" placeholder="https://gh-proxy.com/"></textarea>
+            </label>
+            <button class="btn" id="btnSaveMirror" type="button">保存</button>
+          </div>
+          <div class="mirror-chips" id="mirrorChips"></div>
+          <p class="hint">更新包托在 GitHub。国内直连慢或打不开时填一家反代前缀（<b>前缀 + 原始地址</b>），下载会按顺序尝试、都失败再回落直连；只影响更新包下载，查版本仍走 GitHub 官方接口。</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+<!-- 图片/视频预览 -->
+<div id="viewer" class="viewer hidden" onclick="if(event.target===this)closeViewer()">
+  <button class="viewer-close" onclick="closeViewer()">×</button>
+  <div class="viewer-inner" id="viewerInner"></div>
+</div>
+
+<!-- 修改密码 -->
+<div id="pwdModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>修改密码</h3>
+      <button class="modal-x" id="pwdClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field"><span>原密码</span><input class="input" id="pwdOld" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>新密码</span><input class="input" id="pwdNew" type="password" placeholder="至少 6 位" autocomplete="new-password"></label>
+      <label class="field"><span>确认新密码</span><input class="input" id="pwdNew2" type="password" autocomplete="new-password"></label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="pwdCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="pwdSubmit" type="button">确认修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 新建账号 -->
+<div id="addUserModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>新建账号</h3>
+      <button class="modal-x" id="addUserClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field"><span>用户名</span><input class="input" id="newUser" placeholder="至少 2 字，不含空格 / . \"></label>
+      <label class="field"><span>初始密码</span><input class="input" id="newPass" type="password" placeholder="至少 6 位"></label>
+      <label class="switch-row"><input type="checkbox" id="newAdmin"> 设为管理员</label>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="addUserCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="btnAddUser" type="button">创建账号</button>
+    </div>
+  </div>
+</div>
+
+<!-- 修改用户名 -->
+<div id="renameModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>修改用户名</h3>
+      <button class="modal-x" id="renameClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field"><span>新用户名</span><input class="input" id="myName" placeholder="至少 2 字，不含空格 / . \"></label>
+      <p class="hint" style="margin:0">账号目录会一起改成新名字，已有文件不会丢，下载不受影响。</p>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="renameCancel" type="button">取消</button>
+      <button class="btn btn-primary" id="btnRenameMe" type="button">确认改名</button>
+    </div>
+  </div>
+</div>
+
+<!-- 自定义主题色 -->
+<div id="accentModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>自定义主题色</h3>
+      <button class="modal-x" id="accentClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="accentBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-primary" id="accentDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 聊天背景 -->
+<div id="chatBgModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>聊天背景</h3>
+      <button class="modal-x" id="chatBgClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="chatBgBody"></div>
+  </div>
+</div>
+<input type="file" id="chatBgInput" accept="image/*" hidden>
+
+<!-- 时间文字样式 -->
+<div id="metaModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>时间文字</h3>
+      <button class="modal-x" id="metaClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="metaBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="metaReset" type="button">恢复默认</button>
+      <button class="btn btn-primary" id="metaDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!-- 玻璃效果 -->
+<div id="glassModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>玻璃效果</h3>
+      <button class="modal-x" id="glassClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body" id="glassBody"></div>
+    <div class="modal-foot">
+      <button class="btn" id="glassReset" type="button">恢复默认</button>
+      <button class="btn btn-primary" id="glassDone" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 头像裁剪：拖动移动 / 双指·滚轮缩放 / 可旋转 -->
+<div id="cropMask" class="crop-mask hidden">
+  <div class="crop-stage" id="cropStage">
+    <img class="crop-img" id="cropImg" alt="">
+    <div class="crop-grid"></div>
+  </div>
+  <div class="crop-tip">拖动移动 · 双指 / 滚轮缩放</div>
+  <div class="crop-bar">
+    <button type="button" class="crop-btn" id="cropCancel">取消</button>
+    <div class="crop-tools">
+      <button type="button" class="crop-ico" id="cropRotate" title="逆时针旋转">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3"/><path d="M3 4v4.6h4.6"/></svg>
+      </button>
+      <button type="button" class="crop-ico" id="cropReset" title="重置">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5.5A2.5 2.5 0 0 0 3 5.5V9"/><path d="M15 3h3.5A2.5 2.5 0 0 1 21 5.5V9"/><path d="M21 15v3.5a2.5 2.5 0 0 1-2.5 2.5H15"/><path d="M3 15v3.5A2.5 2.5 0 0 0 5.5 21H9"/></svg>
+      </button>
+    </div>
+    <button type="button" class="crop-btn crop-ok" id="cropOk">确定</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js?v=1.0.61"></script>
+</body>
+</html>
+
