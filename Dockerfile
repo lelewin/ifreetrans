@@ -2,7 +2,7 @@
 # 纯标准库 Python 应用，镜像里唯一的额外依赖是 ffmpeg（给「已清理」图片生成模糊小图）
 FROM python:3.12-alpine
 
-ARG VERSION=1.0.62
+ARG VERSION=1.0.63
 
 LABEL org.opencontainers.image.title="iFreeTrans" \
       org.opencontainers.image.description="局域网 / 私有部署的聊天式文件传输助手" \
