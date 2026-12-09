@@ -127,8 +127,6 @@ html[data-theme="dark"] .sw-default{background:linear-gradient(135deg,#20242b,#1
 .sw-gray{background:#ececec}
 .sw-paper{background:#f6efdf}
 .sw-green{background:#e6f1e2}
-.bgc-img-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
-.bgc-done{margin-left:auto}
 .bgc-tip{font-size:11.5px;color:var(--muted)}
 /* 必应每日壁纸 */
 .bgc-sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
@@ -519,7 +517,9 @@ html[data-theme="dark"] .wall-grid::-webkit-scrollbar-thumb{background:rgba(200,
   display:flex;align-items:center;justify-content:center}
 .modal-x:hover{background:var(--sunken);color:var(--text)}
 .modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
-.modal-foot{display:flex;gap:10px;justify-content:flex-end;padding:0 18px 16px}
+.modal-foot{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:0 18px 16px}
+/* 外观面板：聊天背景页签的「从本地选图片」靠左，与恢复默认/完成同一水平线 */
+#appearanceModal #bgcPick{margin-right:auto}
 
 /* Freebox 风格确认弹窗：上下都留空间、内容不贴边 */
 .cfdlg-mask{position:fixed;inset:0;z-index:160;background:rgba(6,10,16,.55);backdrop-filter:blur(2px);

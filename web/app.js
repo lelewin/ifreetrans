@@ -252,6 +252,8 @@ function openAppearance(tab) {
   else if (tab === 'bg') renderChatBgPanel();
   else if (tab === 'glass') renderGlassPanel();
   else if (tab === 'meta') renderMetaPanel();
+  var pk = $('bgcPick');                    // 「从本地选图片」只在聊天背景页签显示（与恢复默认/完成同一行）
+  if (pk) pk.classList.toggle('hidden', tab !== 'bg');
   m.classList.remove('hidden');
 }
 function closeAppearance() { var m = $('appearanceModal'); if (m) m.classList.add('hidden'); }
@@ -960,12 +962,7 @@ function renderChatBgPanel() {
     '<div class="bing-row" id="bingRow"></div>' +
     '<div class="bgc-sec"><span class="bgc-sec-t">壁纸库</span>' +
       '<span class="bgc-sec-s" id="wallCount"></span></div>' +
-    '<div id="wallGrid"></div>' +
-    '<div class="bgc-img-row"><button type="button" class="btn" id="bgcPick">从本地选图片</button>' +
-      '<span class="bgc-tip">' + (hasFile ? '当前使用壁纸库里的图' : '上传后自动存进壁纸库') + '</span>' +
-      '<button type="button" class="btn btn-primary bgc-done" id="chatBgDone">完成</button></div>';
-  $('bgcPick').onclick = function () { $('chatBgInput').click(); };
-  $('chatBgDone').onclick = closeChatBgModal;
+    '<div id="wallGrid"></div>';
   box.querySelectorAll('.bgc').forEach(function (b) {
     b.onclick = function () { saveChatBg({ preset: b.getAttribute('data-preset') }); };
   });
@@ -3259,6 +3256,7 @@ function bind() {
   // 外观设置统一面板
   $('appearanceClose').onclick = closeAppearance;
   $('appearanceDone').onclick = closeAppearance;
+  $('bgcPick').onclick = function () { $('chatBgInput').click(); };
   $('appearanceModal').onclick = function (e) { if (e.target === this) closeAppearance(); };
   $('appearanceTabs').onclick = function (e) {
     var b = e.target.closest('button[data-ap]');
