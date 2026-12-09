@@ -14,7 +14,7 @@ LanTransfer — 局域网私人文件传输助手
   * 账号头像：DATA_DIR/avatars 下按 uid 落盘，接口 /api/avatar/<uid>；默认管理员=机器人、普通用户=灰色人形，支持自定义上传（不支持移除）
   * 聊天消息支持删除：文字直接删，文件消息连同磁盘文件一起删（/api/message/delete）
   * 文件库：按大小/时间排序、多选删除
-  * 定期清理：按保留天数 / 容量上限，谁先到按谁裁
+  * 定期清理：按保留天数 / 容量上限，谁先到按谁裁；按账号隔离，每个用户只清自己的文件
   * 记住密码（会话有效期）+ 非局域网访问提醒
 """
 
@@ -43,7 +43,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.67"
+VERSION = "1.0.68"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
@@ -907,25 +907,39 @@ def delete_file_ids(ids, keep_messages=False):
     return n
 
 
-def do_cleanup(days=None, max_mb=None):
+def do_cleanup(days=None, max_mb=None, only_username=None):
+    """清理旧文件。作用域按账号隔离：每个用户只清自己的文件，互不波及。
+
+    only_username 指定时（立即清理）只清该用户自己的；
+    不指定时（定时任务）对所有用户逐个套用同一套规则——天数看各人文件年龄，
+    容量上限按各人目录总量算，从老到新删到达标为止。
+    """
     cfg = settings()
     days = to_int(cfg.get("cleanup_days"), 0) if days is None else to_int(days, 0)
     max_mb = to_int(cfg.get("cleanup_max_mb"), 0) if max_mb is None else to_int(max_mb, 0)
     kill = set()
     now = now_ts()
-    if days > 0:
-        for r in q("SELECT id FROM files WHERE created_at<?", (now - days * 86400,)):
-            kill.add(r["id"])
-    if max_mb > 0:
-        total = sum(r["size"] or 0 for r in q("SELECT size FROM files"))
-        limit = max_mb * 1024 * 1024
-        if total > limit:
-            need = total - limit
-            for r in q("SELECT id,size FROM files ORDER BY created_at ASC, id ASC"):
-                if need <= 0:
-                    break
-                kill.add(r["id"])
-                need -= (r["size"] or 0)
+    if only_username:
+        scopes = [only_username]
+    else:
+        scopes = [r["username"] for r in q("SELECT username FROM users")]
+    for uname in scopes:
+        rows = q("SELECT id,size,created_at FROM files WHERE owner_name=? ORDER BY created_at ASC, id ASC", (uname,))
+        if days > 0:
+            edge = now - days * 86400
+            for r in rows:
+                if r["created_at"] < edge:
+                    kill.add(r["id"])
+        if max_mb > 0:
+            total = sum(r["size"] or 0 for r in rows)
+            limit = max_mb * 1024 * 1024
+            if total > limit:
+                need = total - limit
+                for r in rows:          # 已按 created_at ASC 排序，从最老开始
+                    if need <= 0:
+                        break
+                    kill.add(r["id"])
+                    need -= (r["size"] or 0)
     # 定时清理只清文件，聊天记录留着（显示成「已清理」），别把历史对话一起抹掉
     n = delete_file_ids(sorted(kill), keep_messages=True) if kill else 0
     # 顺手清掉过期会话
@@ -2509,7 +2523,8 @@ class Handler(BaseHTTPRequestHandler):
             if not u["is_admin"]:
                 return self.send_error_json(403, "仅管理员可操作")
             body = self.read_json()
-            n = do_cleanup(days=body.get("days"), max_mb=body.get("max_mb"))
+            n = do_cleanup(days=body.get("days"), max_mb=body.get("max_mb"),
+                           only_username=u["username"])   # 只清操作者自己的文件
             return self.send_json({"ok": True, "deleted": n})
 
         # 一键清除全部文件（管理员 + 密码），保留账号与设置

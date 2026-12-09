@@ -2794,9 +2794,13 @@ function saveMirror() {
       state.settings.update_mirrors = raw;
       $('setUpdateMirror').value = d.mirrors ? d.mirrors.join('\n') : raw;
       toast(raw ? '加速源已保存' : '已改为直连');
+      closeMirrorModal();
     })
     .catch(function (e) { toast(e.message); });
 }
+/* 加速设置弹窗（收纳在「检查更新」右侧按钮里） */
+function openMirrorModal() { $('mirrorModal').classList.remove('hidden'); }
+function closeMirrorModal() { $('mirrorModal').classList.add('hidden'); }
 
 function checkUpdate(force, silent) {
   if (!silent) aboutStatus('正在检查更新…');
@@ -3389,7 +3393,7 @@ function bind() {
   $('btnCleanNow').onclick = function () {
     askDialog({
       title: '立即清理',
-      text: '立即按当前清理规则执行一次？符合条件的文件会被永久删除。',
+      text: '立即按当前清理规则执行一次？只清理你自己账号的文件，不影响其他账号；符合条件的文件会被永久删除。',
       okText: '立即清理', danger: true
     }).then(function (ok) {
       if (!ok) return;
@@ -3421,7 +3425,17 @@ function bind() {
   $('fileBackup').onchange = function () { restoreBackup(this); };
   $('btnCheckUpdate').onclick = function () { checkUpdate(true); };
   $('btnApplyUpdate').onclick = applyUpdate;
+  $('btnMirrorCfg').onclick = openMirrorModal;
+  $('mirrorClose').onclick = closeMirrorModal;
+  $('mirrorCancel').onclick = closeMirrorModal;
+  $('mirrorModal').onclick = function (e) { if (e.target === this) closeMirrorModal(); };
   $('btnSaveMirror').onclick = saveMirror;
+  // 定期清理参数区：默认收起，点按钮展开/收起
+  $('btnCleanFold').onclick = function () {
+    var f = $('cleanFields');
+    var folded = f.classList.toggle('hidden');
+    this.textContent = folded ? '展开 ▾' : '收起 ▴';
+  };
   $('btnSweepText').onclick = sweepVisibleText;
   $('ddTheme').querySelector('.dd-btn').onclick = function (e) {
     e.stopPropagation();
