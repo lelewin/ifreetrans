@@ -339,7 +339,6 @@ function fileTypeTag(mime, name) {
     pdf: '#e5503c',
     apk: '#07c160', exe: '#07c160', msi: '#07c160', dmg: '#07c160', deb: '#07c160',
     zip: '#f0a020', rar: '#f0a020', '7z': '#f0a020', tar: '#f0a020', gz: '#f0a020', iso: '#f0a020',
-    fpk: '#4f46e5', epk: '#4f46e5',
     doc: '#3a7bd5', docx: '#3a7bd5', rtf: '#3a7bd5',
     xls: '#1e9e5a', xlsx: '#1e9e5a', csv: '#1e9e5a',
     ppt: '#e8622d', pptx: '#e8622d',
@@ -360,23 +359,22 @@ function fileTypeTag(mime, name) {
   return { tag: (ext || 'FILE').toUpperCase(), color: color };
 }
 
-/* ---------- 文件图标（Tabler Icons，MIT 协议，内联 SVG 不依赖网络/字体） ---------- */
+/* ---------- 文件图标（Bootstrap Icons，MIT 协议，内联 SVG 不依赖网络/字体） ---------- */
 var FILE_GLYPH = {
-  photo: '<path d="M15 8h.01"/><path d="M3 6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-12a3 3 0 0 1-3-3v-12z"/><path d="M3 16l5-5c.928-.893 2.072-.893 3 0l5 5"/><path d="M14 14l1-1c.928-.893 2.072-.893 3 0l3 3"/>',
-  movie: '<path d="M4 4m0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/>',
-  music: '<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0-6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/>',
-  android: '<path d="M4 10l0 6"/><path d="M20 10l0 6"/><path d="M7 9h10v8a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a5 5 0 0 1 10 0"/><path d="M8 3l1 2"/><path d="M16 3l-1 2"/><path d="M9 18l0 3"/><path d="M15 18l0 3"/>',
-  windows: '<path d="M17.8 20l-12-1.5c-1-.1-1.8-.9-1.8-1.9v-9.2c0-1 .8-1.8 1.8-1.9l12-1.5c1.2-.1 2.2.8 2.2 1.9v12.1c0 1.2-1.1 2.1-2.2 1.9z"/><path d="M12 5l0 14"/><path d="M4 12l16 0"/>',
-  apple: '<path d="M8.286 7.008c-3.216 0-4.286 3.23-4.286 5.92c0 3.229 2.143 8.072 4.286 8.072c1.165-.05 1.799-.538 3.214-.538c1.406 0 1.607.538 3.214.538s4.286-3.229 4.286-5.381c-.03-.011-2.649-.434-2.679-3.23c-.02-2.335 2.589-3.179 2.679-3.228c-1.096-1.606-3.162-2.113-3.75-2.153c-1.535-.12-3.032 1.077-3.75 1.077c-.729 0-2.036-1.077-3.214-1.077z"/><path d="M12 4a2 2 0 0 0 2-2a2 2 0 0 0-2 2"/>',
-  linux: '<path d="M12 17c-2.397-.943-4-3.153-4-5.635c0-2.19 1.039-3.14 1.604-3.595c2.646-2.133 6.396-.27 6.396 3.23c0 2.5-2.905 2.121-3.5 1.5c-.595-.621-1-1.5-.5-2.5"/><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0"/>',
-  pdf: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2-2h7l5 5v4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0-3h-1.5v6"/><path d="M17 18h2"/><path d="M20 15h-3v6"/><path d="M11 15v6h1a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-1z"/>',
-  zip: '<path d="M6 20.735a2 2 0 0 1-1-1.735v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2h-1"/><path d="M11 17a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2z"/><path d="M11 5l-1 0"/><path d="M13 7l-1 0"/><path d="M11 9l-1 0"/><path d="M13 11l-1 0"/><path d="M11 13l-1 0"/><path d="M13 15l-1 0"/>',
-  doc: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2-2h7l5 5v4"/><path d="M5 15v6h1a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-1z"/><path d="M20 16.5a1.5 1.5 0 0 0-3 0v3a1.5 1.5 0 0 0 3 0"/><path d="M12.5 15a1.5 1.5 0 0 1 1.5 1.5v3a1.5 1.5 0 0 1-3 0v-3a1.5 1.5 0 0 1 1.5-1.5z"/>',
-  xls: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 12v-7a2 2 0 0 1 2-2h7l5 5v4"/><path d="M4 15l4 6"/><path d="M4 21l4-6"/><path d="M17 20.25c0 .414.336.75.75.75h1.25a1 1 0 0 0 1-1v-1a1 1 0 0 0-1-1h-1a1 1 0 0 1-1-1v-1a1 1 0 0 1 1-1h1.25a.75.75 0 0 1 .75.75"/><path d="M11 15v6h3"/>',
-  ppt: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 18h1.5a1.5 1.5 0 0 0 0-3h-1.5v6"/><path d="M11 18h1.5a1.5 1.5 0 0 0 0-3h-1.5v6"/><path d="M16.5 15h3"/><path d="M18 15v6"/><path d="M5 12v-7a2 2 0 0 1 2-2h7l5 5v4"/>',
-  text: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/>',
-  code: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M10 13l-1 2l1 2"/><path d="M14 13l1 2l-1 2"/>',
-  file: '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1-2-2v-14a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>'
+  "photo": "<g fill=\"currentColor\"><path d=\"M6.002 5.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 0 1 3 0\"/><path d=\"M2.002 1a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 1a1 1 0 0 1 1 1v6.5l-3.777-1.947a.5.5 0 0 0-.577.093l-3.71 3.71l-2.66-1.772a.5.5 0 0 0-.63.062L1.002 12V3a1 1 0 0 1 1-1z\"/></g>",
+  "movie": "<path fill=\"currentColor\" d=\"M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z\"/>",
+  "music": "<g fill=\"currentColor\"><path d=\"M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13s1.12-2 2.5-2s2.5.896 2.5 2m9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2s1.12-2 2.5-2s2.5.895 2.5 2\"/><path fill-rule=\"evenodd\" d=\"M14 11V2h1v9zM6 3v10H5V3z\"/><path d=\"M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4z\"/></g>",
+  "android": "<path fill=\"currentColor\" d=\"m10.213 1.471l.691-1.26q.069-.124-.048-.192q-.128-.057-.195.058l-.7 1.27A4.8 4.8 0 0 0 8.005.941q-1.032 0-1.956.404l-.7-1.27Q5.281-.037 5.154.02q-.117.069-.049.193l.691 1.259a4.25 4.25 0 0 0-1.673 1.476A3.7 3.7 0 0 0 3.5 5.02h9q0-1.125-.623-2.072a4.27 4.27 0 0 0-1.664-1.476ZM6.22 3.303a.37.37 0 0 1-.267.11a.35.35 0 0 1-.263-.11a.37.37 0 0 1-.107-.264a.37.37 0 0 1 .107-.265a.35.35 0 0 1 .263-.11q.155 0 .267.11a.36.36 0 0 1 .112.265a.36.36 0 0 1-.112.264m4.101 0a.35.35 0 0 1-.262.11a.37.37 0 0 1-.268-.11a.36.36 0 0 1-.112-.264q0-.154.112-.265a.37.37 0 0 1 .268-.11q.155 0 .262.11a.37.37 0 0 1 .107.265q0 .153-.107.264M3.5 11.77q0 .441.311.75q.311.306.76.307h.758l.01 2.182q0 .414.292.703a.96.96 0 0 0 .7.288a.97.97 0 0 0 .71-.288a.95.95 0 0 0 .292-.703v-2.182h1.343v2.182q0 .414.292.703a.97.97 0 0 0 .71.288a.97.97 0 0 0 .71-.288a.95.95 0 0 0 .292-.703v-2.182h.76q.436 0 .749-.308q.31-.307.311-.75V5.365h-9zm10.495-6.587a.98.98 0 0 0-.702.278a.9.9 0 0 0-.293.685v4.063q0 .406.293.69a.97.97 0 0 0 .702.284q.42 0 .712-.284a.92.92 0 0 0 .293-.69V6.146a.9.9 0 0 0-.293-.685a1 1 0 0 0-.712-.278m-12.702.283a1 1 0 0 1 .712-.283q.41 0 .702.283a.9.9 0 0 1 .293.68v4.063a.93.93 0 0 1-.288.69a.97.97 0 0 1-.707.284a1 1 0 0 1-.712-.284a.92.92 0 0 1-.293-.69V6.146q0-.396.293-.68\"/>",
+  "windows": "<path fill=\"currentColor\" d=\"M6.555 1.375L0 2.237v5.45h6.555zM0 13.795l6.555.933V8.313H0zm7.278-5.4l.026 6.378L16 16V8.395zM16 0L7.33 1.244v6.414H16z\"/>",
+  "apple": "<defs><path id=\"SVG67go7b2R\" d=\"M11.182.008C11.148-.03 9.923.023 8.857 1.18c-1.066 1.156-.902 2.482-.878 2.516s1.52.087 2.475-1.258s.762-2.391.728-2.43m3.314 11.733c-.048-.096-2.325-1.234-2.113-3.422s1.675-2.789 1.698-2.854s-.597-.79-1.254-1.157a3.7 3.7 0 0 0-1.563-.434c-.108-.003-.483-.095-1.254.116c-.508.139-1.653.589-1.968.607c-.316.018-1.256-.522-2.267-.665c-.647-.125-1.333.131-1.824.328c-.49.196-1.422.754-2.074 2.237c-.652 1.482-.311 3.83-.067 4.56s.625 1.924 1.273 2.796c.576.984 1.34 1.667 1.659 1.899s1.219.386 1.843.067c.502-.308 1.408-.485 1.766-.472c.357.013 1.061.154 1.782.539c.571.197 1.111.115 1.652-.105c.541-.221 1.324-1.059 2.238-2.758q.52-1.185.473-1.282\"/></defs><g fill=\"currentColor\"><use href=\"#SVG67go7b2R\"/><use href=\"#SVG67go7b2R\"/></g>",
+  "linux": "<g fill=\"currentColor\"><path d=\"M8.996 4.497c.104-.076.1-.168.186-.158s.022.102-.098.207c-.12.104-.308.243-.46.323c-.291.152-.631.336-.993.336s-.647-.167-.853-.33c-.102-.082-.186-.162-.248-.221c-.11-.086-.096-.207-.052-.204c.075.01.087.109.134.153c.064.06.144.137.241.214c.195.154.454.304.778.304s.702-.19.932-.32c.13-.073.297-.204.433-.304M7.34 3.781c.055-.02.123-.031.174-.003c.011.006.024.021.02.034c-.012.038-.074.032-.11.05c-.032.017-.057.052-.093.054c-.034 0-.086-.012-.09-.046c-.007-.044.058-.072.1-.089m.581-.003c.05-.028.119-.018.173.003c.041.017.106.045.1.09c-.004.033-.057.046-.09.045c-.036-.002-.062-.037-.093-.053c-.036-.019-.098-.013-.11-.051c-.004-.013.008-.028.02-.034\"/><path fill-rule=\"evenodd\" d=\"M8.446.019c2.521.003 2.38 2.66 2.364 4.093c-.01.939.509 1.574 1.04 2.244c.474.56 1.095 1.38 1.45 2.32c.29.765.402 1.613.115 2.465a.8.8 0 0 1 .254.152l.001.002c.207.175.271.447.329.698c.058.252.112.488.224.615c.344.382.494.667.48.922c-.015.254-.203.43-.435.57c-.465.28-1.164.491-1.586 1.002c-.443.527-.99.83-1.505.871a1.25 1.25 0 0 1-1.256-.716v-.001a1 1 0 0 1-.078-.21c-.67.038-1.252-.165-1.718-.128c-.687.038-1.116.204-1.506.206c-.151.331-.445.547-.808.63c-.5.114-1.126 0-1.743-.324c-.577-.306-1.31-.278-1.85-.39c-.27-.057-.51-.157-.626-.384c-.116-.226-.095-.538.07-.988c.051-.16.012-.398-.026-.648a2.5 2.5 0 0 1-.037-.369c0-.133.022-.265.087-.386v-.002c.14-.266.368-.377.577-.451s.397-.125.53-.258c.143-.15.27-.374.443-.56q.036-.037.073-.07c-.081-.538.007-1.105.192-1.662c.393-1.18 1.223-2.314 1.811-3.014c.502-.713.65-1.287.701-2.016c.042-.997-.705-3.974 2.112-4.2q.168-.015.321-.013m2.596 10.866l-.03.016c-.223.121-.348.337-.427.656c-.08.32-.107.733-.13 1.206v.001c-.023.37-.192.824-.31 1.267s-.176.862-.036 1.128v.002c.226.452.608.636 1.051.601s.947-.304 1.36-.795c.474-.576 1.218-.796 1.638-1.05c.21-.126.324-.242.333-.4c.009-.157-.097-.403-.425-.767c-.17-.192-.217-.462-.274-.71c-.056-.247-.122-.468-.26-.585l-.001-.001c-.18-.157-.356-.17-.565-.164q-.069.001-.14.005c-.239.275-.805.612-1.197.508c-.359-.09-.562-.508-.587-.918m-7.204.03H3.83c-.189.002-.314.09-.44.225c-.149.158-.276.382-.445.56v.002h-.002c-.183.184-.414.239-.61.31c-.195.069-.353.143-.46.35v.002c-.085.155-.066.378-.029.624c.038.245.096.507.018.746v.002l-.001.002c-.157.427-.155.678-.082.822c.074.143.235.22.48.272c.493.103 1.26.069 1.906.41c.583.305 1.168.404 1.598.305c.431-.098.712-.369.75-.867v-.002c.029-.292-.195-.673-.485-1.052c-.29-.38-.633-.752-.795-1.09v-.002l-.61-1.11c-.21-.286-.43-.462-.68-.5a1 1 0 0 0-.106-.008M9.584 4.85c-.14.2-.386.37-.695.467c-.147.048-.302.17-.495.28a1.3 1.3 0 0 1-.74.19a.97.97 0 0 1-.582-.227c-.14-.113-.25-.237-.394-.322a3 3 0 0 1-.192-.126c-.063 1.179-.85 2.658-1.226 3.511a5.4 5.4 0 0 0-.43 1.917c-.68-.906-.184-2.066.081-2.568c.297-.55.343-.701.27-.649c-.266.436-.685 1.13-.848 1.844c-.085.372-.1.749.01 1.097c.11.349.345.67.766.931c.573.351.963.703 1.193 1.015s.302.584.23.777a.4.4 0 0 1-.212.22a.7.7 0 0 1-.307.056l.184.235c.094.124.186.249.266.375c1.179.805 2.567.496 3.568-.218c.1-.342.197-.664.212-.903c.024-.474.05-.896.136-1.245s.244-.634.53-.791a1 1 0 0 1 .138-.061q.005-.045.013-.087c.082-.546.569-.572 1.18-.303c.588.266.81.499.71.814h.13c.122-.398-.133-.69-.822-1.025l-.137-.06a2.35 2.35 0 0 0-.012-1.113c-.188-.79-.704-1.49-1.098-1.838c-.072-.003-.065.06.081.203c.363.333 1.156 1.532.727 2.644a1.2 1.2 0 0 0-.342-.043c-.164-.907-.543-1.66-.735-2.014c-.359-.668-.918-2.036-1.158-2.983M7.72 3.503a1 1 0 0 0-.312.053c-.268.093-.447.286-.559.391c-.022.021-.05.04-.119.091s-.172.126-.321.238q-.198.151-.13.38c.046.15.192.325.459.476c.166.098.28.23.41.334a1 1 0 0 0 .215.133a.9.9 0 0 0 .298.066c.282.017.49-.068.673-.173s.34-.233.518-.29c.365-.115.627-.345.709-.564a.37.37 0 0 0-.01-.309c-.048-.096-.148-.187-.318-.257h-.001c-.354-.151-.507-.162-.705-.29c-.321-.207-.587-.28-.807-.279m-.89-1.122h-.025a.4.4 0 0 0-.278.135a.76.76 0 0 0-.191.334a1.2 1.2 0 0 0-.051.445v.001c.01.162.041.299.102.436c.05.116.109.204.183.274l.089-.065l.117-.09l-.023-.018a.4.4 0 0 1-.11-.161a.7.7 0 0 1-.054-.22v-.01a.7.7 0 0 1 .014-.234a.4.4 0 0 1 .08-.179q.056-.069.126-.073h.013a.18.18 0 0 1 .123.05c.045.04.08.09.11.162a.7.7 0 0 1 .054.22v.01a.7.7 0 0 1-.002.17a1.1 1.1 0 0 1 .317-.143a1.3 1.3 0 0 0 .002-.194V3.23a1.2 1.2 0 0 0-.102-.437a.8.8 0 0 0-.227-.31a.4.4 0 0 0-.268-.102m1.95-.155a.63.63 0 0 0-.394.14a.9.9 0 0 0-.287.376a1.2 1.2 0 0 0-.1.51v.015q0 .079.01.152c.114.027.278.074.406.138a1 1 0 0 1-.011-.172a.8.8 0 0 1 .058-.278a.5.5 0 0 1 .139-.2a.26.26 0 0 1 .182-.069a.26.26 0 0 1 .178.081c.055.054.094.12.124.21c.029.086.042.17.04.27l-.002.012a.8.8 0 0 1-.057.277c-.024.059-.089.106-.122.145c.046.016.09.03.146.052a5 5 0 0 1 .248.102a1.2 1.2 0 0 0 .244-.763a1.2 1.2 0 0 0-.11-.495a.9.9 0 0 0-.294-.37a.64.64 0 0 0-.39-.133z\"/></g>",
+  "pdf": "<g fill=\"currentColor\"><path d=\"M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z\"/><path d=\"M4.603 14.087a.8.8 0 0 1-.438-.42c-.195-.388-.13-.776.08-1.102c.198-.307.526-.568.897-.787a7.7 7.7 0 0 1 1.482-.645a20 20 0 0 0 1.062-2.227a7.3 7.3 0 0 1-.43-1.295c-.086-.4-.119-.796-.046-1.136c.075-.354.274-.672.65-.823c.192-.077.4-.12.602-.077a.7.7 0 0 1 .477.365c.088.164.12.356.127.538c.007.188-.012.396-.047.614c-.084.51-.27 1.134-.52 1.794a11 11 0 0 0 .98 1.686a5.8 5.8 0 0 1 1.334.05c.364.066.734.195.96.465c.12.144.193.32.2.518c.007.192-.047.382-.138.563a1.04 1.04 0 0 1-.354.416a.86.86 0 0 1-.51.138c-.331-.014-.654-.196-.933-.417a5.7 5.7 0 0 1-.911-.95a11.7 11.7 0 0 0-1.997.406a11.3 11.3 0 0 1-1.02 1.51c-.292.35-.609.656-.927.787a.8.8 0 0 1-.58.029m1.379-1.901q-.25.115-.459.238c-.328.194-.541.383-.647.547c-.094.145-.096.25-.04.361q.016.032.026.044l.035-.012c.137-.056.355-.235.635-.572a8 8 0 0 0 .45-.606m1.64-1.33a13 13 0 0 1 1.01-.193a12 12 0 0 1-.51-.858a21 21 0 0 1-.5 1.05zm2.446.45q.226.245.435.41c.24.19.407.253.498.256a.1.1 0 0 0 .07-.015a.3.3 0 0 0 .094-.125a.44.44 0 0 0 .059-.2a.1.1 0 0 0-.026-.063c-.052-.062-.2-.152-.518-.209a4 4 0 0 0-.612-.053zM8.078 7.8a7 7 0 0 0 .2-.828q.046-.282.038-.465a.6.6 0 0 0-.032-.198a.5.5 0 0 0-.145.04c-.087.035-.158.106-.196.283c-.04.192-.03.469.046.822q.036.167.09.346z\"/></g>",
+  "zip": "<g fill=\"currentColor\"><path d=\"M5 7.5a1 1 0 0 1 1-1h1a1 1 0 0 1 1 1v.938l.4 1.599a1 1 0 0 1-.416 1.074l-.93.62a1 1 0 0 1-1.11 0l-.929-.62a1 1 0 0 1-.415-1.074L5 8.438zm2 0H6v.938a1 1 0 0 1-.03.243l-.4 1.598l.93.62l.929-.62l-.4-1.598A1 1 0 0 1 7 8.438z\"/><path d=\"M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1h-2v1h-1v1h1v1h-1v1h1v1H6V5H5V4h1V3H5V2h1V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z\"/></g>",
+  "doc": "<g fill=\"currentColor\"><path d=\"M5.485 6.879a.5.5 0 1 0-.97.242l1.5 6a.5.5 0 0 0 .967.01L8 9.402l1.018 3.73a.5.5 0 0 0 .967-.01l1.5-6a.5.5 0 0 0-.97-.242l-1.036 4.144l-.997-3.655a.5.5 0 0 0-.964 0l-.997 3.655L5.485 6.88z\"/><path d=\"M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z\"/></g>",
+  "xls": "<g fill=\"currentColor\"><path d=\"M5.884 6.68a.5.5 0 1 0-.768.64L7.349 10l-2.233 2.68a.5.5 0 0 0 .768.64L8 10.781l2.116 2.54a.5.5 0 0 0 .768-.641L8.651 10l2.233-2.68a.5.5 0 0 0-.768-.64L8 9.219l-2.116-2.54z\"/><path d=\"M14 14V4.5L9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2M9.5 3A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h5.5z\"/></g>",
+  "ppt": "<g fill=\"currentColor\"><path d=\"M7 5.5a1 1 0 0 0-1 1V13a.5.5 0 0 0 1 0v-2h1.188a2.75 2.75 0 0 0 0-5.5zM8.188 10H7V6.5h1.188a1.75 1.75 0 1 1 0 3.5\"/><path d=\"M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z\"/></g>",
+  "text": "<g fill=\"currentColor\"><path d=\"M5.5 7a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1zM5 9.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 0 1h-5a.5.5 0 0 1-.5-.5m0 2a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2a.5.5 0 0 1-.5-.5\"/><path d=\"M9.5 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V4.5zm0 1v2A1.5 1.5 0 0 0 11 4.5h2V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z\"/></g>",
+  "code": "<g fill=\"currentColor\"><path d=\"M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5z\"/><path d=\"M8.646 6.646a.5.5 0 0 1 .708 0l2 2a.5.5 0 0 1 0 .708l-2 2a.5.5 0 0 1-.708-.708L10.293 9L8.646 7.354a.5.5 0 0 1 0-.708m-1.292 0a.5.5 0 0 0-.708 0l-2 2a.5.5 0 0 0 0 .708l2 2a.5.5 0 0 0 .708-.708L5.707 9l1.647-1.646a.5.5 0 0 0 0-.708\"/></g>",
 };
 function fileGlyphKey(mime, name) {
   var ext = (name || '').split('.').pop().toLowerCase();
@@ -414,8 +412,7 @@ function fileIcon(mime, name) {
       esc(t.tag) + '</div>';
   }
   return '<div class="lib-ico" style="color:' + t.color + ';background:' + hexA(t.color, 0.13) + '">' +
-    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" ' +
-    'stroke-linecap="round" stroke-linejoin="round">' + FILE_GLYPH[key] + '</svg></div>';
+    '<svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor">' + FILE_GLYPH[key] + '</svg></div>';
 }
 
 /* ---------- 网络 ---------- */
@@ -443,6 +440,26 @@ function showAuth(needSetup) {
   $('authSub').textContent = needSetup ? '首次使用，设置管理员账号开始' : '登录你的账号，收发只属于你的文件';
   $('authSubmit').textContent = needSetup ? '创建并进入' : '登录';
   $('rememberRow').classList.toggle('hidden', needSetup);
+  /* 公共电脑模式：把密码框恢复成可输入状态（上次提交时可能被摘掉类型/只读过） */
+  var ap = $('authPass');
+  ap.type = 'password'; ap.value = ''; ap.removeAttribute('readonly');
+  /* 回显：账号名总是回显；勾过「记住密码」的连密码一起回填，直接点登录即可 */
+  if (!needSetup && !publicPC()) {
+    var hasSaved = false;
+    try {
+      var lu = localStorage.getItem('ltLoginUser');
+      if (lu) $('authUser').value = lu;
+      var lp = localStorage.getItem('ltSavedPass');
+      if (lp && lu) {
+        $('authPass').value = decodeURIComponent(atob(lp));
+        $('authRemember').checked = true;
+        hasSaved = true;
+      }
+    } catch (e) { }
+    $('btnClearSaved').classList.toggle('hidden', !hasSaved);
+  } else {
+    $('btnClearSaved').classList.add('hidden');
+  }
   $('authUser').focus();
 }
 function showApp() {
@@ -454,7 +471,6 @@ function showApp() {
   var addRow = $('rowAddUser');
   if (addRow) addRow.hidden = !(state.user && state.user.is_admin);
   $('accountDesc').textContent = (state.user && state.user.is_admin) ? '管理员可创建、重置、删除其他账号' : '仅管理员可管理账号；你可修改自己的密码';
-  $('panelSec').classList.toggle('hidden', !(state.user && state.user.is_admin));
   $('panelClean').classList.toggle('hidden', !(state.user && state.user.is_admin));
   $('panelStorage').classList.toggle('hidden', !(state.user && state.user.is_admin));
   $('lanWarn').classList.toggle('hidden', !state.lanWarn);
@@ -1110,12 +1126,14 @@ function boot() {
 
 function enterApp() {
   showApp();
+  armIdleLogout();
   state.lastMsgId = 0;
   $('chatList').innerHTML = '';
   applyChatBg();
   loadMessages();
   if (state.user && state.user.is_admin) loadSettings();
   startPolling();
+  catReposition();   /* 聊天区此时才有尺寸：首登没存档的猫在这时摆到底边居中 */
 }
 
 /* ---------- 聊天 ---------- */
@@ -1135,7 +1153,76 @@ function loadMessages() {
         '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
         '<p>还没有消息<br>发一条文字，或点左下角按钮发送文件</p></div>';
     }
+    applyChatFilter();
   }).catch(function () {});
+}
+/* 聊天顶部搜索：输入即时过滤（文字搜内容，文件搜文件名）；
+   ▲▼ 在命中的消息之间跳转定位（循环），↑/↓ 键同效 */
+var chatHits = [], chatHitIdx = -1;
+function applyChatFilter() {
+  var q = (state.chatQuery || '').trim().toLowerCase();
+  var list = $('chatList');
+  var rows = list.querySelectorAll('.msg');
+  var shown = 0;
+  /* 记住当前定位的是哪条：轮询 / 新消息到来重跑过滤时不打断定位 */
+  var prevCur = list.querySelector('.msg.hit-cur');
+  var prevMid = prevCur ? prevCur.dataset.mid : null;
+  chatHits = []; chatHitIdx = -1;
+  Array.prototype.forEach.call(rows, function (row) {
+    var m = row._msg || {};
+    var text = (m.kind === 'file' && m.file && m.file.name) ? m.file.name : (m.text || '');
+    var on = !q || (text || '').toLowerCase().indexOf(q) !== -1;
+    row.style.display = on ? '' : 'none';
+    row.classList.toggle('hit', !!q && on);
+    row.classList.remove('hit-cur');
+    if (on) shown++;
+    if (q && on) chatHits.push(row);
+  });
+  $('chatSearchStat').textContent = q
+    ? ('匹配 ' + shown + ' / ' + rows.length + ' 条')
+    : (rows.length ? ('共 ' + rows.length + ' 条消息') : '');
+  $('chatSearchClear').classList.toggle('hidden', !q);
+  $('chatNavWrap').classList.toggle('hidden', !chatHits.length);
+  /* 优先回到之前定位的那条；没有了才回落到第 1 条 */
+  var keep = -1;
+  if (prevMid !== null) {
+    for (var i = 0; i < chatHits.length; i++) {
+      if (chatHits[i].dataset.mid === prevMid) { keep = i; break; }
+    }
+  }
+  if (keep >= 0) {
+    chatHitIdx = keep;
+    chatHits[keep].classList.add('hit-cur');
+    $('chatNavPos').textContent = (keep + 1) + '/' + chatHits.length;
+  } else if (chatHits.length) {
+    chatHitIdx = 0;
+    chatHits[0].classList.add('hit-cur');
+    $('chatNavPos').textContent = '1/' + chatHits.length;
+  } else {
+    $('chatNavPos').textContent = '';
+  }
+  var hint = list.querySelector('.chat-no-match');
+  if (q && rows.length && !shown) {
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.className = 'chat-no-match lib-empty';
+      hint.textContent = '没有匹配的消息';
+      list.appendChild(hint);
+    }
+    hint.style.display = '';
+  } else if (hint) hint.style.display = 'none';
+}
+function chatNav(dir) {
+  if (!chatHits.length) return;
+  chatHitIdx = chatHitIdx < 0
+    ? (dir > 0 ? 0 : chatHits.length - 1)
+    : (chatHitIdx + dir + chatHits.length) % chatHits.length;
+  var cur = $('chatList').querySelector('.msg.hit-cur');
+  if (cur) cur.classList.remove('hit-cur');
+  var row = chatHits[chatHitIdx];
+  row.classList.add('hit-cur');
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $('chatNavPos').textContent = (chatHitIdx + 1) + '/' + chatHits.length;
 }
 function scrollBottom() { var c = $('chatList'); c.scrollTop = c.scrollHeight; }
 
@@ -1948,12 +2035,27 @@ function catRestorePos() {
   catSnap(); /* 旧位置可能停在中间，加载时直接吸回最近的边 */
   catApply(); catPos.ready = true;
 }
+/* 登录页阶段聊天区是隐藏的（宽高为 0），定位会全部落空、猫停在 (0,0)。
+   这时先把猫藏起来，等进入应用、聊天区有尺寸后再摆到默认位 / 存档位。 */
+function catReposition() {
+  var cat = $('catMascot'); if (!cat) return;
+  if (!catPos.ready || catPos.placed) return;
+  if (!catArea()) { requestAnimationFrame(catReposition); return; }
+  catPos.placed = true;
+  var saved = null;
+  try { saved = localStorage.getItem('ltCatX'); } catch (e) { }
+  if (saved === null) catHome(); else catSnap();
+  catApply();
+  cat.style.visibility = '';
+}
 function catBindDrag() {
   var cat = $('catMascot');
   if (!cat || !window.PointerEvent) return;
   /* 首帧定位不要过渡，否则会看到它从输入框里滑出来 */
   cat.style.transition = 'none';
   catRestorePos();
+  /* 聊天区还没尺寸（登录页 / 隐藏中）时先藏起来，等 enterApp 后再摆位 */
+  if (!catArea()) { cat.style.visibility = 'hidden'; catPos.placed = false; }
   requestAnimationFrame(function () { requestAnimationFrame(function () { cat.style.transition = ''; }); });
   cat.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2047,44 +2149,99 @@ function loadLibrary() {
   var box = $('libList');
   box.innerHTML = '<div class="lib-empty">加载中…</div>';
   return api('/api/library?sort=' + state.libSort + '&order=' + state.libOrder).then(function (d) {
-    var files = d.files || [];
-    state.libFiles = files;
-    $('libCount').textContent = files.length;
-    $('libSummary').textContent = '共 ' + files.length + ' 个文件 · 占用 ' + fmtSize(d.total);
-    // 清掉已经不存在的选中项
-    Array.from(state.selected).forEach(function (id) {
-      if (!files.some(function (f) { return f.id === id; })) state.selected.delete(id);
-    });
-    refreshLibSortUI();
-    if (!files.length) {
-      box.innerHTML = '<div class="lib-empty">还没有文件。发送的文件会集中显示在这里。</div>';
-      updateMultiUI();
-      return;
-    }
-    box.innerHTML = '';
-    files.forEach(function (f) {
-      var row = document.createElement('div');
-      row.className = 'lib-item' + (state.selected.has(f.id) ? ' selected' : '');
-      row.dataset.id = f.id;
-      row.innerHTML =
-        (state.multi ? '<input type="checkbox" ' + (state.selected.has(f.id) ? 'checked' : '') + '>' : '') +
-        fileIcon(f.mime, f.name) +
-        '<div class="lib-main"><div class="lib-name">' + esc(f.name) + '</div>' +
-        '<div class="lib-sub">' + fmtSize(f.size) + ' · ' + fmtTime(f.created_at) + '</div></div>' +
-        '<button class="lib-dl" title="下载"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>' +
-        '<button class="lib-del" title="删除"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>';
-      var cb = row.querySelector('input');
-      if (cb) cb.onchange = function () { toggleSel(f.id, cb.checked); };
-      row.querySelector('.lib-main').onclick = function () {
-        // 多选模式下点条目切换选中；普通模式下点名字不做任何事，下载请点右侧按钮
-        if (state.multi) toggleSel(f.id, !state.selected.has(f.id));
-      };
-      row.querySelector('.lib-dl').onclick = function () { download(f); };
-      row.querySelector('.lib-del').onclick = function () { confirmDelete([f.id]); };
-      box.appendChild(row);
-    });
-    updateMultiUI();
+    state.libFiles = d.files || [];
+    state.libTotal = d.total;
+    renderLibrary();
   }).catch(function (e) { box.innerHTML = '<div class="lib-empty">加载失败：' + esc(e.message) + '</div>'; });
+}
+function libFiltered() {
+  var q = (state.libQuery || '').trim().toLowerCase();
+  if (!q) return state.libFiles;
+  return state.libFiles.filter(function (f) { return (f.name || '').toLowerCase().indexOf(q) !== -1; });
+}
+function renderLibrary() {
+  var box = $('libList');
+  var files = state.libFiles, q = (state.libQuery || '').trim();
+  var shown = libFiltered();
+  state.libShown = shown;
+  $('libCount').textContent = files.length;
+  $('libSummary').textContent = q
+    ? ('匹配 ' + shown.length + ' / ' + files.length + ' 个 · 占用 ' + fmtSize(state.libTotal))
+    : ('共 ' + files.length + ' 个文件 · 占用 ' + fmtSize(state.libTotal));
+  $('libSearchClear').classList.toggle('hidden', !q);
+  libHits = []; libHitIdx = -1;
+  $('libNavWrap').classList.toggle('hidden', !(q && shown.length));
+  $('libNavPos').textContent = '';
+  Array.from(state.selected).forEach(function (id) {
+    if (!files.some(function (f) { return f.id === id; })) state.selected.delete(id);
+  });
+  refreshLibSortUI();
+  if (!files.length) {
+    box.innerHTML = '<div class="lib-empty">还没有文件。发送的文件会集中显示在这里。</div>';
+    updateMultiUI();
+    return;
+  }
+  if (!shown.length) {
+    box.innerHTML = '<div class="lib-empty">没有匹配「' + esc(q) + '」的文件</div>';
+    updateMultiUI();
+    return;
+  }
+  box.innerHTML = '';
+  shown.forEach(function (f) {
+    var row = document.createElement('div');
+    row.className = 'lib-item' + (state.selected.has(f.id) ? ' selected' : '');
+    row.dataset.id = f.id;
+    row.innerHTML =
+      (state.multi ? '<input type="checkbox" ' + (state.selected.has(f.id) ? 'checked' : '') + '>' : '') +
+      fileIcon(f.mime, f.name) +
+      '<div class="lib-main"><div class="lib-name">' + esc(f.name) + '</div>' +
+      '<div class="lib-sub">' + fmtSize(f.size) + ' · ' + fmtTime(f.created_at) + '</div></div>' +
+      '<button class="lib-dl" title="下载"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>' +
+      '<button class="lib-del" title="删除"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 6h18m-2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>';
+    var cb = row.querySelector('input');
+    if (cb) cb.onchange = function () { toggleSel(f.id, cb.checked); };
+    row.querySelector('.lib-main').onclick = function () {
+      // 多选模式下点条目切换选中；普通模式下点名字不做任何事，下载请点右侧按钮
+      if (state.multi) toggleSel(f.id, !state.selected.has(f.id));
+    };
+    row.querySelector('.lib-dl').onclick = function () { download(f); };
+    row.querySelector('.lib-del').onclick = function () { confirmDelete([f.id]); };
+    box.appendChild(row);
+  });
+  // 搜索时给命中项加黄色高亮，配合 ▲▼ 定位；保留当前定位（重拉列表不打断）
+  if (q) {
+    var prevLib = box.querySelector('.lib-item.hit-cur');
+    var prevLibId = prevLib ? prevLib.dataset.id : null;
+    libHits = Array.prototype.slice.call(box.querySelectorAll('.lib-item'));
+    libHits.forEach(function (r) { r.classList.add('hit'); });
+    var keep = -1;
+    if (prevLibId !== null) {
+      for (var i = 0; i < libHits.length; i++) {
+        if (libHits[i].dataset.id === prevLibId) { keep = i; break; }
+      }
+    }
+    if (keep < 0 && libHits.length) keep = 0;
+    if (keep >= 0) {
+      libHitIdx = keep;
+      libHits[keep].classList.add('hit-cur');
+      $('libNavPos').textContent = (keep + 1) + '/' + libHits.length;
+    }
+  }
+  updateMultiUI();
+}
+/* 文件库 ▲▼ 定位（与聊天搜索一致，循环跳转） */
+var libHits = [], libHitIdx = -1;
+function libNav(dir) {
+  if (!libHits.length) return;
+  libHitIdx = libHitIdx < 0
+    ? (dir > 0 ? 0 : libHits.length - 1)
+    : (libHitIdx + dir + libHits.length) % libHits.length;
+  var cur = $('libList').querySelector('.lib-item.hit-cur');
+  if (cur) cur.classList.remove('hit-cur');
+  var row = libHits[libHitIdx];
+  row.classList.add('hit-cur');
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  $('libNavPos').textContent = (libHitIdx + 1) + '/' + libHits.length;
 }
 function toggleSel(id, on) {
   if (on) state.selected.add(id); else state.selected.delete(id);
@@ -2549,7 +2706,21 @@ function reconcileChat() {
 }
 
 /* ---------- Tab 切换 ---------- */
+/* 离开功能页＝取消搜索：清空两条搜索条并复原列表 */
+function resetSearches() {
+  var cs = $('chatSearch'), ls = $('libSearch');
+  if (cs.value || state.chatQuery) {
+    cs.value = ''; state.chatQuery = '';
+    applyChatFilter();
+  }
+  if (ls.value || state.libQuery) {
+    ls.value = ''; state.libQuery = '';
+    renderLibrary();
+  }
+}
+
 function switchTab(name) {
+  if (state.tab !== name) resetSearches();
   state.tab = name;
   document.querySelectorAll('.tab').forEach(function (x) {
     x.classList.toggle('active', x.getAttribute('data-tab') === name);
@@ -2570,9 +2741,37 @@ function openPwdModal() {
 }
 function closePwdModal() { $('pwdModal').classList.add('hidden'); }
 
+/* ---------- 公共电脑模式：10 分钟无操作（鼠标/点击/滚轮/按键/触摸）自动退出 ---------- */
+var IDLE_LOGOUT_MS = 10 * 60 * 1000, idleTimer = null;
+function publicPC() {
+  try { return localStorage.getItem('ltPublicPC') === '1'; } catch (e) { return false; }
+}
+function armIdleLogout() {
+  clearTimeout(idleTimer);
+  if (!publicPC() || !state.user) { idleTimer = null; return; }
+  idleTimer = setTimeout(function () {
+    idleTimer = null;
+    if (!state.user || !publicPC()) return;
+    doLogout();
+    toast('已因 10 分钟无操作自动退出');
+  }, IDLE_LOGOUT_MS);
+}
+
 function doLogout() {
+  clearTimeout(idleTimer); idleTimer = null;
   api('/api/logout', { method: 'POST' }).then(function () {
     state.user = null; stopPolling(); showAuth(false);
+    resetSearches();
+    // 退出＝清掉密码（只读拦截浏览器回填），账号名保留回显
+    var au = $('authUser'), ap = $('authPass');
+    au.value = ''; ap.value = '';
+    $('authRemember').checked = false;
+    ap.readOnly = true;
+    setTimeout(function () {
+      ap.readOnly = false;
+      try { var lu = localStorage.getItem('ltLoginUser'); if (lu) au.value = lu; } catch (e) { }
+      au.focus();
+    }, 80);
   }).catch(function () {});
 }
 
@@ -2584,12 +2783,69 @@ function bind() {
     var u = $('authUser').value.trim(), p = $('authPass').value;
     var err = $('authErr'); err.textContent = '';
     var path = state.needSetup ? '/api/setup' : '/api/login';
+    var pub = !state.needSetup && publicPC();
     var body = { username: u, password: p };
-    if (!state.needSetup) body.remember = $('authRemember').checked;
+    /* 公共电脑模式：永远不走记住密码（免登录 cookie 会留下来），浏览器也不许保存密码 */
+    if (!state.needSetup) body.remember = !pub && $('authRemember').checked;
+    if (pub) {
+      if ($('authRemember').checked) { $('authRemember').checked = false; }
+      var ap = $('authPass');
+      /* 提交瞬间就清空并把类型摘成 text + 只读：浏览器抓不到凭据、也不会自动回填 */
+      ap.value = ''; ap.type = 'text'; ap.setAttribute('readonly', 'readonly');
+    }
     api(path, { method: 'POST', body: body }).then(function (d) {
       state.user = d.user; $('authPass').value = '';
+      /* 记在本地（公共电脑模式不记）：账号名总是回显；勾了记住密码则连密码一起存 */
+      if (!pub) {
+        try {
+          localStorage.setItem('ltLoginUser', u);
+          if (!state.needSetup && $('authRemember').checked) {
+            localStorage.setItem('ltSavedUser', u);
+            localStorage.setItem('ltSavedPass', btoa(encodeURIComponent(p)));
+          } else {
+            localStorage.removeItem('ltSavedUser');
+            localStorage.removeItem('ltSavedPass');
+          }
+        } catch (e) { }
+      }
       enterApp();
-    }).catch(function (e2) { err.textContent = e2.message; });
+    }).catch(function (e2) {
+      err.textContent = e2.message;
+      if (pub) { var ap = $('authPass'); ap.type = 'password'; ap.removeAttribute('readonly'); ap.focus(); }
+    });
+  };
+
+  // 公共电脑选项：勾选状态记在 localStorage，重开页面/重启浏览器都保留
+  var apub = $('authPublic');
+  apub.checked = publicPC();
+  apub.onchange = function () {
+    try { localStorage.setItem('ltPublicPC', this.checked ? '1' : '0'); } catch (e) { }
+    armIdleLogout();
+  };
+  // 无操作计时：鼠标移动/点击/滚轮/按键/触摸都算活动，有动静就重置十分钟
+  ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (publicPC() && state.user) armIdleLogout();
+    }, { passive: true });
+  });
+
+  // 清除密码：删掉本地记住的密码，下次登录需重新输入（账号名保留）
+  $('btnClearSaved').onclick = function () {
+    askDialog({
+      title: '清除密码',
+      text: '确定清除记住的密码？下次登录需要重新输入（账号名保留）。',
+      okText: '清除', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      try {
+        localStorage.removeItem('ltSavedPass');
+        localStorage.removeItem('ltSavedUser');
+      } catch (e) { }
+      $('authPass').value = '';
+      $('authRemember').checked = false;
+      $('btnClearSaved').classList.add('hidden');
+      toast('已清除记住的密码，下次登录需重新输入');
+    });
   };
 
   // Tab
@@ -2666,13 +2922,14 @@ function bind() {
     state.multi = false; state.selected.clear(); loadLibrary();
   };
   $('btnSelAll').onclick = function () {
-    var all = state.libFiles.length > 0 && state.libFiles.every(function (f) { return state.selected.has(f.id); });
+    var list = state.libShown || state.libFiles;
+    var all = list.length > 0 && list.every(function (f) { return state.selected.has(f.id); });
     state.selected.clear();
-    if (!all) state.libFiles.forEach(function (f) { state.selected.add(f.id); });
+    if (!all) list.forEach(function (f) { state.selected.add(f.id); });
     updateMultiUI();
   };
   $('btnSelInv').onclick = function () {
-    state.libFiles.forEach(function (f) {
+    (state.libShown || state.libFiles).forEach(function (f) {
       if (state.selected.has(f.id)) state.selected.delete(f.id);
       else state.selected.add(f.id);
     });
@@ -2681,6 +2938,42 @@ function bind() {
   $('btnDelSel').onclick = function () {
     if (!state.selected.size) return;
     confirmDelete(Array.from(state.selected));
+  };
+
+  // 文件库搜索（与聊天搜索一致：即时过滤 + ▲▼ 定位 + ↑↓ 键）
+  $('libSearch').oninput = function () {
+    state.libQuery = this.value;
+    renderLibrary();
+  };
+  $('libSearch').onkeydown = function (e) {
+    if (e.key === 'ArrowUp') { e.preventDefault(); libNav(-1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); libNav(1); }
+  };
+  $('libNavUp').onclick = function () { libNav(-1); };
+  $('libNavDn').onclick = function () { libNav(1); };
+  $('libSearchClear').onclick = function () {
+    $('libSearch').value = '';
+    state.libQuery = '';
+    renderLibrary();
+    $('libSearch').focus();
+  };
+
+  // 聊天顶部搜索（输入即时过滤消息；↑↓ 定位命中项）
+  $('chatSearch').oninput = function () {
+    state.chatQuery = this.value;
+    applyChatFilter();
+  };
+  $('chatSearch').onkeydown = function (e) {
+    if (e.key === 'ArrowUp') { e.preventDefault(); chatNav(-1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); chatNav(1); }
+  };
+  $('chatNavUp').onclick = function () { chatNav(-1); };
+  $('chatNavDn').onclick = function () { chatNav(1); };
+  $('chatSearchClear').onclick = function () {
+    $('chatSearch').value = '';
+    state.chatQuery = '';
+    applyChatFilter();
+    $('chatSearch').focus();
   };
 
   // 账号菜单：账户设置 / 修改密码 / 退出登录
