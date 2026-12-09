@@ -42,7 +42,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.62"
+VERSION = "1.0.63"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
