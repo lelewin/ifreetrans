@@ -494,16 +494,23 @@ function showApp() {
   if (state.lanWarn) $('lanWarn').innerHTML = state.lanWarn;
 }
 
-/* ---------- 头像 ---------- */
+/* ---------- 头像（默认：管理员=机器人，普通用户=灰色人形；可自定义上传） ---------- */
+var PEN_SVG = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>';
+function avDefIcon(u) {
+  var admin = !!(u && (u.is_owner || u.is_admin));
+  if (u && u.avatar) {
+    return '<img class="av-img" src="/api/avatar/' + u.id + '?v=' + u.avatar + '" alt="">';
+  }
+  var ico = admin
+    ? '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.4v2.6"/><rect x="4.5" y="5" width="15" height="11.6" rx="3.2"/><circle cx="9.2" cy="10.3" r="1.35" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.3" r="1.35" fill="currentColor" stroke="none"/><path d="M9.6 13.4h4.8"/><path d="M2.9 9.6v3M21.1 9.6v3"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="56%" height="56%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c1.3-4 4.2-5.9 7.4-5.9s6.1 1.9 7.4 5.9"/></svg>';
+  return '<span class="avdef' + (admin ? ' avdef-admin' : ' avdef-user') + '">' + ico + '</span>';
+}
 function renderUserAvatar() {
   var u = state.user;
-  var initial = (u && u.username ? u.username : '?').slice(0, 1).toUpperCase();
-  var pic = (u && u.avatar)
-    ? '<img class="av-img" src="/api/avatar/' + u.id + '?v=' + u.avatar + '" alt="">'
-    : '';
   ['userAv'].forEach(function (id) {
     var el = $(id); if (!el) return;
-    if (pic) el.innerHTML = pic; else el.textContent = initial;
+    el.innerHTML = avDefIcon(u);
   });
   // 菜单顶部用户名：超长截断（CSS 再兜一层省略号）
   var nm = $('umhName');
@@ -516,28 +523,10 @@ function renderUserAvatar() {
 function refreshAvatarBlock() {
   var box = $('avatarBlock'); if (!box) return;
   var u = state.user || {};
-  var img = u.avatar
-    ? '<img class="set-avatar" src="/api/avatar/' + u.id + '?v=' + u.avatar + '" alt="">'
-    : '<span class="set-avatar set-avatar-ph">' + esc((u.username || '?').slice(0, 1).toUpperCase()) + '</span>';
-  box.innerHTML = img +
-    '<div class="avatar-ops"><div class="avatar-name">' + esc(u.username || '') + '</div>' +
-    '<div class="btn-row"><button class="btn btn-sm" id="btnAvatarUp">更换头像</button>' +
-    (u.avatar ? '<button class="btn btn-sm btn-danger" id="btnAvatarClear">移除头像</button>' : '') +
-    '</div><div class="hint" style="margin:0">支持 png / jpg / webp，不超过 8MB，可裁剪与缩放</div></div>';
-  $('btnAvatarUp').onclick = function () { $('avatarInput').click(); };
-  var rnVal = $('rowRenameVal');
-  if (rnVal) rnVal.textContent = '当前：' + (u.username || '—');
-  var clr = $('btnAvatarClear');
-  if (clr) clr.onclick = function () {
-    api('/api/me/avatar/clear', { method: 'POST', body: {} })
-      .then(function (d) {
-        state.user = d.user; refreshAvatarBlock(); renderUserAvatar();
-        // 消息里的头像也要刷新
-        $('chatList').innerHTML = ''; state.lastMsgId = 0; loadMessages();
-        toast('已移除头像');
-      })
-      .catch(function (e) { toast(e.message); });
-  };
+  // 头像 + hover 笔形编辑角标（点击 → 选图 → 裁剪弹窗）
+  box.innerHTML = '<span class="av-wrap" id="avWrap" title="更换头像">' + avDefIcon(u) +
+    '<span class="av-pen">' + PEN_SVG + '</span></span>';
+  $('avWrap').onclick = function () { $('avatarInput').click(); };
 }
 function onAvatarPicked(file) {
   if (!file) return;
@@ -1161,6 +1150,7 @@ function enterApp() {
   $('chatList').innerHTML = '';
   applyChatBg();
   loadMessages();
+  loadMySpace();     // 所有账号登录后即取自己的占用 / 配额
   if (state.user && state.user.is_admin) loadSettings();
   startPolling();
   catReposition();   /* 聊天区此时才有尺寸：首登没存档的猫在这时摆到底边居中 */
@@ -1343,12 +1333,7 @@ function renderMessage(m, animate) {
   wrap._msg = m;                        // 长按 / 右键菜单要用
   var av = document.createElement('div'); av.className = 'avatar' + (mine ? '' : ' avatar-other');
   if (mine) {
-    var u = state.user;
-    if (u && u.avatar) {
-      av.innerHTML = '<img class="av-img" src="/api/avatar/' + u.id + '?v=' + u.avatar + '" alt="">';
-    } else {
-      av.textContent = (u ? u.username : '我').slice(0, 1).toUpperCase();
-    }
+    av.innerHTML = avDefIcon(state.user);
   } else {
     av.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg>';
   }
@@ -2207,11 +2192,27 @@ function uploadBlob(blob, name) {
   hint.textContent = '正在上传 ' + name + ' …';
   var q = '/api/upload?name=' + encodeURIComponent(name) + '&type=' + encodeURIComponent(blob.type || 'application/octet-stream');
   api(q, { method: 'PUT', body: blob, raw: true, headers: { 'Content-Type': blob.type || 'application/octet-stream' } })
-    .then(function () { hint.textContent = ''; loadMessages(); })
-    .catch(function (e) { hint.textContent = ''; toast('上传失败：' + e.message); });
+    .then(function () { hint.textContent = ''; loadMessages(); loadMySpace(); })
+    .catch(function (e) { hint.textContent = ''; toast('上传失败：' + e.message); loadMySpace(); });
 }
 function onFilesPicked(files) {
-  for (var i = 0; i < files.length; i++) uploadBlob(files[i], files[i].name || 'file');
+  var fs = Array.prototype.slice.call(files || []);
+  if (!fs.length) return;
+  var need = 0;
+  for (var i = 0; i < fs.length; i++) need += fs[i].size || 0;
+  // 上传前整批预检：装不下就整体退回，一个都不发，避免部分上传
+  api('/api/quota/precheck', { method: 'POST', body: { sizes: fs.map(function (f) { return f.size || 0; }) } })
+    .then(function (d) {
+      if (d.ok) { for (var i = 0; i < fs.length; i++) uploadBlob(fs[i], fs[i].name || 'file'); return; }
+      askDialog({
+        title: '空间不足，本批全部退回',
+        text: '这批 ' + fs.length + ' 个文件共 ' + fmtSize(need) + '，' +
+          (d.free_bytes != null ? '剩余空间只有 ' + fmtSize(d.free_bytes) + '，装不下。' : '超出配额。') +
+          '未上传任何文件，删掉部分文件腾出空间后再传。',
+        okText: '知道了'
+      });
+    })
+    .catch(function () { for (var i = 0; i < fs.length; i++) uploadBlob(fs[i], fs[i].name || 'file'); });
 }
 
 /* ---------- 文件库 ---------- */
@@ -2382,6 +2383,7 @@ function syncAfterDelete() {
   reloadChatSoft();
   loadLibrary();
   loadUsage();
+  loadMySpace();
   if ($('storageStat')) loadStorageInfo();
 }
 
@@ -2427,40 +2429,121 @@ function loadSettings() {
     loadUsers(); loadUsage(); loadStorageInfo();
   }).catch(function (e) { toast(e.message); });
 }
+function quotaLabel(mb) {
+  if (!mb || mb <= 0) return '不限';
+  var gb = mb / 1024;
+  return (gb >= 100 ? Math.round(gb) : Math.round(gb * 10) / 10) + ' GB';
+}
 function loadUsers() {
   api('/api/usage').then(function (d) {
-    var box = $('userList'); box.innerHTML = '';
-    // 管理员账号（含自己）不出现在列表里：既不能删，也没有别的操作
-    var rows = (d.per_user || []).filter(function (u) { return !u.is_admin; });
-    if (!rows.length) {
-      box.innerHTML = '<div class="user-empty">暂无其他账号</div>';
+    state.usageData = d;
+    renderUserGroups();
+  }).catch(function () {
+    /* 弱网下拉取失败：1.5 秒后自动重试一次；界面靠乐观更新保持正确 */
+    if (!loadUsers._retrying) {
+      loadUsers._retrying = true;
+      setTimeout(function () { loadUsers._retrying = false; loadUsers(); }, 1500);
+    }
+  });
+}
+/* 本地乐观更新：先改缓存立即回显，再后台拉一次真相源同步 */
+function mutateUsageLocal(fn) {
+  var d = state.usageData;
+  if (d && d.per_user) { fn(d); renderUserGroups(); }
+  loadUsers();
+}
+/* 用户列表渲染：默认整组收起（一行都不显示），按钮「展开 N 个 ▾」；搜索时自动展开过滤 */
+function renderUserGroups() {
+  var wrap = $('userGroups');
+  if (!wrap || !state.user) return;
+  var d = state.usageData;
+  var isAdmin = !!state.user.is_admin;
+  wrap.hidden = !isAdmin;
+  if (!isAdmin) return;
+  if (!state.grp) state.grp = { admin: false, user: false, q: '' };
+  var all = (d && d.per_user) || [];
+  var isOwner = !!state.user.is_owner;
+  var q = (state.grp.q || '').toLowerCase();
+  var f = function (u) { return !q || u.username.toLowerCase().indexOf(q) >= 0; };
+  var ownerSelf = isOwner ? all.filter(function (u) { return u.is_owner; }).filter(f)[0] : null;
+  var admins = isOwner ? all.filter(function (u) { return u.is_admin && !u.is_owner; }).filter(f) : [];
+  var normal = all.filter(function (u) { return !u.is_admin; }).filter(f);
+  renderGroup('grpAdminWrap', 'grpAdminBar', 'grpAdminList',
+    (ownerSelf ? [ownerSelf] : []).concat(admins), 'admin', q);
+  renderGroup('grpUserWrap', 'grpUserBar', 'grpUserList', normal, 'user', q);
+}
+function renderGroup(wrapId, barId, listId, rows, key, q) {
+  var wrapEl = $(wrapId), bar = $(barId), list = $(listId);
+  if (!rows.length) { wrapEl.hidden = true; return; }
+  wrapEl.hidden = false;
+  list.innerHTML = '';
+  rows.forEach(function (u) { list.appendChild(userRow(u, !!u.is_owner)); });
+  var open = !!state.grp[key] || !!q;          // 搜索非空时强制展开
+  list.classList.toggle('hidden', !open);
+  bar.textContent = open ? '收起 ▴' : ('展开 ' + rows.length + ' 个 ▾');
+  bar.onclick = function () { state.grp[key] = !state.grp[key]; renderUserGroups(); };
+}
+function userRow(u, isOwnerSelf) {
+  var self = (u.username === state.user.username);
+  var row = document.createElement('div');
+  row.className = 'user-row' + (!self && !isOwnerSelf ? ' clickable' : '');
+  var roleTxt = u.is_owner ? '第一管理员' : (u.is_admin ? '管理员' : '');
+  row.innerHTML = '<span class="un">' + esc(u.username) + '</span>' +
+    (self ? '<span class="badge">我</span>' : '') +
+    (roleTxt && !u.is_owner ? '<span class="badge">' + roleTxt + '</span>' : '') +
+    '<span class="sp"></span>' +
+    '<span class="u-quota">' + quotaLabel(u.quota_mb) + '</span>' +
+    '<span class="u-stat">' + u.count + ' 个 · ' + fmtSize(u.size) + '</span>';
+  if (!self && !isOwnerSelf) row.onclick = function () { openUserOp(u); };
+  return row;
+}
+/* 账号操作弹窗：改配额 / 升降级 / 删除，全部收纳在这里 */
+function openUserOp(u) {
+  state.opUser = u;
+  $('opName').textContent = u.username;
+  var roleTxt = u.is_owner ? '第一管理员' : (u.is_admin ? '管理员' : '普通用户');
+  $('opRole').textContent = roleTxt; $('opRole').style.display = '';
+  $('opStat').textContent = u.count + ' 个文件 · 已用 ' + fmtSize(u.size) +
+    (u.is_owner ? ' · 身份不可变更' : '');
+  $('opQuota').value = u.quota_mb > 0 ? Math.round(u.quota_mb / 102.4) / 10 : 0;
+  var owner = !!(state.user && state.user.is_owner);
+  $('opPromote').classList.toggle('hidden', !(owner && !u.is_admin));
+  $('opDemote').classList.toggle('hidden', !(owner && u.is_admin));
+  $('userOpModal').classList.remove('hidden');
+}
+function closeUserOp() { $('userOpModal').classList.add('hidden'); }
+function loadMySpace() {
+  var row = $('mySpaceCard');
+  if (!row || !state.user) return;
+  /* 资料行（合并卡片上行） */
+  var nm = $('profileName');
+  if (nm) nm.textContent = state.user.username;
+  var rb = $('profileRole');
+  if (rb) {
+    var role = state.user.is_owner ? '第一管理员' : (state.user.is_admin ? '管理员' : '');
+    rb.textContent = role; rb.hidden = !role;
+  }
+  /* 空间行（合并卡片下行）：单行排完 label + 数值 + 进度条 + 剩余 + 百分比 */
+  api('/api/quota').then(function (d) {
+    var used = d.used_bytes || 0, qmb = d.quota_mb || 0;
+    if (qmb <= 0) {
+      row.innerHTML = '<span class="ms-t">我的空间</span>' +
+        '<span class="ps-num">' + fmtSize(used) + '<span class="ms-sub"> / 不限</span></span>' +
+        '<span class="ps-flex"></span>' +
+        '<span class="ms-sub2">磁盘剩余 ' + fmtSize(d.disk_free || 0) + '</span>';
       return;
     }
-    rows.forEach(function (u) {
-      var self = (u.username === state.user.username);
-      var row = document.createElement('div'); row.className = 'user-row';
-      row.innerHTML = '<span class="un">' + esc(u.username) + '</span>' +
-        (self ? '<span class="badge">我</span>' : '') +
-        '<span class="sp"></span>' +
-        '<span class="u-stat">' + u.count + ' 个 · ' + fmtSize(u.size) + '</span>';
-      if (state.user.is_admin && !self) {
-        var b2 = document.createElement('button'); b2.className = 'u-del'; b2.textContent = '删除';
-        b2.onclick = function () {
-          askDialog({
-            title: '删除账号',
-            text: '删除账号「' + u.username + '」及其所有文件？不可恢复。',
-            okText: '确认删除', danger: true
-          }).then(function (ok) { if (ok) promptDeleteUser(u.id, u.username); });
-        };
-        row.appendChild(b2);
-      }
-      box.appendChild(row);
-    });
-  }).catch(function () {});
-}
-function promptDeleteUser(uid, username) {
-  api('/api/users/' + uid + '/delete', { method: 'POST', body: {} })
-    .then(function () { toast('已删除'); loadUsers(); loadUsage(); }).catch(function (e) { toast(e.message); });
+    var limit = qmb * 1024 * 1024;
+    var pct = Math.min(100, (used / limit) * 100);
+    var cls = pct >= 100 ? 'ms-red' : (pct >= 90 ? 'ms-amber' : 'ms-green');
+    var free = Math.max(0, limit - used);
+    var note = pct >= 100 ? ' · 已满' : (pct >= 90 ? ' · 即将用尽' : '');
+    row.innerHTML = '<span class="ms-t">我的空间</span>' +
+      '<span class="ps-num">' + fmtSize(used) + '<span class="ms-sub"> / ' + fmtSize(limit) + '</span></span>' +
+      '<span class="ms-bar"><i class="' + cls + '" style="width:' + pct.toFixed(1) + '%"></i></span>' +
+      '<span class="ms-sub2">剩余 ' + fmtSize(free) + note + '</span>' +
+      '<span class="ms-pct ' + cls + '">' + pct.toFixed(0) + '%</span>';
+  }).catch(function () { row.innerHTML = ''; });
 }
 function loadUsage() {
   api('/api/usage').then(function (d) {
@@ -2835,7 +2918,7 @@ function switchTab(name) {
     $('view-' + v).classList.toggle('hidden', v !== name);
   });
   if (name === 'library') { state.selected.clear(); state.multi = false; loadLibrary(); }
-  if (name === 'settings') { loadSettings(); loadAbout(); }
+  if (name === 'settings') { loadSettings(); loadAbout(); loadMySpace(); }
   if (name === 'chat') loadMessages();
 }
 
@@ -3094,7 +3177,8 @@ function bind() {
     $('ddUser').classList.add('open');
   };
   $('userMenu').onclick = function (e) {
-    var b = e.target.closest('button[data-act]');
+    // 顶部用户名区与「账户设置」按钮共用 data-act，均指向账户设置
+    var b = e.target.closest('[data-act]');
     if (!b) return;
     e.stopPropagation();
     var act = b.getAttribute('data-act');
@@ -3127,7 +3211,16 @@ function bind() {
   };
   // ---- 账号：三行入口，点开才弹窗 ----
   function openAddUser() {
+    var owner = !!(state.user && state.user.is_owner);
     $('newUser').value = ''; $('newPass').value = ''; $('newAdmin').checked = false;
+    $('newQuota').value = 150;
+    $('newAdminRow').classList.toggle('hidden', !owner);
+    $('newQuotaHint').textContent = owner
+      ? '普通用户默认 150 GB；勾选「设为管理员」自动改为 500 GB，均可手改'
+      : '默认 150 GB，可手改；0 = 不限';
+    api('/api/quota').then(function (d) {
+      $('addUserDisk').textContent = '磁盘剩余 ' + fmtSize(d.disk_free || 0) + ' · 配额只做上限，不预扣空间';
+    }).catch(function () { $('addUserDisk').textContent = ''; });
     $('addUserModal').classList.remove('hidden');
     setTimeout(function () { $('newUser').focus(); }, 30);
   }
@@ -3141,10 +3234,98 @@ function bind() {
 
   $('rowAddUser').onclick = openAddUser;
   $('rowMyPass').onclick = openPwdModal;
-  $('rowRename').onclick = openRename;
+  // 资料卡用户名旁的笔形按钮 → 改名弹窗
+  var rpen = $('btnRenameInline');
+  if (rpen) rpen.onclick = openRename;
+  $('userSearch').oninput = function () {
+    if (!state.grp) state.grp = { admin: false, user: false, q: '' };
+    state.grp.q = this.value.trim().toLowerCase();
+    renderUserGroups();
+  };
   $('addUserClose').onclick = closeAddUser;
   $('addUserCancel').onclick = closeAddUser;
   $('addUserModal').onclick = function (e) { if (e.target === this) closeAddUser(); };
+  $('newAdmin').onchange = function () {
+    var cur = $('newQuota').value;
+    if (this.checked && cur === '150') $('newQuota').value = 500;
+    if (!this.checked && cur === '500') $('newQuota').value = 150;
+  };
+
+  /* 账号操作弹窗绑定 */
+  $('userOpClose').onclick = closeUserOp;
+  $('userOpCancel').onclick = closeUserOp;
+  $('userOpModal').onclick = function (e) { if (e.target === this) closeUserOp(); };
+  $('opQuotaSave').onclick = function () {
+    var u = state.opUser; if (!u) return;
+    var quotaMb = Math.max(0, parseInt($('opQuota').value, 10) || 0) * 1024;
+    api('/api/users/' + u.id + '/quota', { method: 'POST', body: { quota_mb: quotaMb } })
+      .then(function () {
+        closeUserOp();
+        toast('配额已更新为 ' + quotaLabel(quotaMb));
+        mutateUsageLocal(function (d) {
+          d.per_user.forEach(function (x) { if (x.id === u.id) x.quota_mb = quotaMb; });
+        });
+        loadUsage();
+        if (u.id === state.user.id || u.username === state.user.username) loadMySpace();
+      })
+      .catch(function (e) { toast(e.message); });
+  };
+  $('opPromote').onclick = function () {
+    var u = state.opUser; if (!u) return;
+    askDialog({
+      title: '设为管理员',
+      text: '将「' + u.username + '」设为管理员，其将可管理账号与设置。需输入你的登录密码确认。',
+      input: true, inputType: 'password', inputLabel: '登录密码', okText: '确认升级',
+      validate: function (v) { return (v || '').length ? '' : '请输入登录密码'; }
+    }).then(function (pw) {
+      if (!pw) return;
+      api('/api/users/' + u.id + '/promote', { method: 'POST', body: { confirm: pw } })
+        .then(function () {
+          closeUserOp(); toast('已设为管理员');
+          mutateUsageLocal(function (d) {
+            d.per_user.forEach(function (x) { if (x.id === u.id) x.is_admin = true; });
+          });
+        })
+        .catch(function (e) { toast(e.message); });
+    });
+  };
+  $('opDemote').onclick = function () {
+    var u = state.opUser; if (!u) return;
+    askDialog({
+      title: '降为普通用户',
+      text: '将「' + u.username + '」降为普通用户？其文件与配额全部保留，仅摘除管理员权限，立即生效。',
+      okText: '确认降级'
+    }).then(function (ok) {
+      if (!ok) return;
+      api('/api/users/' + u.id + '/demote', { method: 'POST', body: {} })
+        .then(function () {
+          closeUserOp(); toast('已降为普通用户');
+          mutateUsageLocal(function (d) {
+            d.per_user.forEach(function (x) { if (x.id === u.id) x.is_admin = false; });
+          });
+        })
+        .catch(function (e) { toast(e.message); });
+    });
+  };
+  $('opDelete').onclick = function () {
+    var u = state.opUser; if (!u) return;
+    askDialog({
+      title: '删除账号',
+      text: '删除账号「' + u.username + '」及其所有文件？不可恢复。',
+      okText: '确认删除', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      api('/api/users/' + u.id + '/delete', { method: 'POST', body: {} })
+        .then(function () {
+          closeUserOp(); toast('已删除');
+          mutateUsageLocal(function (d) {
+            d.per_user = d.per_user.filter(function (x) { return x.id !== u.id; });
+          });
+          loadUsage();
+        })
+        .catch(function (e) { toast(e.message); });
+    });
+  };
   $('renameClose').onclick = closeRename;
   $('renameCancel').onclick = closeRename;
   $('renameModal').onclick = function (e) { if (e.target === this) closeRename(); };
@@ -3154,12 +3335,26 @@ function bind() {
     if (u.length < 2) return toast('用户名至少 2 字');
     if (/[\\\/\.\s]/.test(u)) return toast('用户名不能含空格 / \\ .');
     if (p.length < 6) return toast('密码至少 6 位');
-    api('/api/users', { method: 'POST', body: { username: u, password: p, is_admin: $('newAdmin').checked } })
+    var wantAdmin = $('newAdmin').checked;
+    var quotaMb = Math.max(0, parseInt($('newQuota').value, 10) || 0) * 1024;
+    function submit(confirmPw) {
+      api('/api/users', { method: 'POST', body: {
+        username: u, password: p, is_admin: wantAdmin, quota_mb: quotaMb, confirm: confirmPw || ''
+      } })
       .then(function () {
         closeAddUser();
-        toast('账号已创建'); loadUsers(); loadUsage();
+        toast('账号已创建'); loadUsers(); loadUsage(); loadMySpace();
       })
       .catch(function (e) { toast(e.message); });
+    }
+    if (wantAdmin && state.user && state.user.is_owner) {
+      // 建管理员需输入自己的登录密码确认
+      askDialog({
+        title: '创建管理员', text: '将「' + u + '」设为管理员，需输入你的登录密码确认。',
+        input: true, inputType: 'password', inputLabel: '登录密码', okText: '确认创建',
+        validate: function (v) { return (v || '').length ? '' : '请输入登录密码'; }
+      }).then(function (pw) { if (pw) submit(pw); });
+    } else submit('');
   };
   $('btnRenameMe').onclick = function () {
     var v = ($('myName').value || '').trim();
@@ -3170,7 +3365,7 @@ function bind() {
         .then(function (d) {
           closeRename();
           state.user.username = d.username;
-          refreshAvatarBlock(); renderUserAvatar();
+          refreshAvatarBlock(); renderUserAvatar(); loadMySpace();
           $('chatList').innerHTML = ''; state.lastMsgId = 0; loadMessages();
           loadUsers(); loadUsage();
           toast('已改名为 ' + d.username);
@@ -3274,7 +3469,7 @@ function bind() {
     }
   };
   $('chatBgInput').onchange = function () { onChatBgPicked(this.files[0]); this.value = ''; };
-  // 头像上传
+  // 头像上传：选图 → 裁剪弹窗
   $('avatarInput').onchange = function () { onAvatarPicked(this.files[0]); this.value = ''; };
   // 消息右键 / 长按菜单
   applyAccent();             // 应用已保存的主题色

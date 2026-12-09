@@ -11,7 +11,7 @@ LanTransfer — 局域网私人文件传输助手
   * 文件按用户名分目录落盘：<storage_root>/<用户名>/<YYYYMM>/<id>_<原名>
   * 聊天式收发：当前设备靠右、同账号其他设备靠左（device_id 区分）
   * 文字 / 图片 / 视频 / 任意文件，服务端落盘；>1000 字由前端转 TXT 上传
-  * 账号头像：DATA_DIR/avatars 下按 uid 落盘，接口 /api/avatar/<uid>
+  * 账号头像：DATA_DIR/avatars 下按 uid 落盘，接口 /api/avatar/<uid>；默认管理员=机器人、普通用户=灰色人形，支持自定义上传（不支持移除）
   * 聊天消息支持删除：文字直接删，文件消息连同磁盘文件一起删（/api/message/delete）
   * 文件库：按大小/时间排序、多选删除
   * 定期清理：按保留天数 / 容量上限，谁先到按谁裁
@@ -43,7 +43,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.66"
+VERSION = "1.0.67"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
@@ -327,6 +327,16 @@ def init_db():
     # 老库升级：users 补 chatbg 列（聊天背景：'' / 'preset:gray|paper|green' / 'img:<文件名>'）
     if "chatbg" not in [r["name"] for r in q("PRAGMA table_info(users)")]:
         ex("ALTER TABLE users ADD COLUMN chatbg TEXT NOT NULL DEFAULT ''")
+    # 老库升级：users 补 quota_mb 列（每用户独立空间配额，单位 MB；0 = 不限）
+    ucols = [r["name"] for r in q("PRAGMA table_info(users)")]
+    if "quota_mb" not in ucols:
+        ex("ALTER TABLE users ADD COLUMN quota_mb INTEGER NOT NULL DEFAULT 0")
+    # 老库升级：users 补 is_owner 列（第一管理员；迁移时把当前 id 最小的管理员标记为 owner）
+    if "is_owner" not in ucols:
+        ex("ALTER TABLE users ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0")
+        first_admin = q1("SELECT id FROM users WHERE is_admin=1 ORDER BY id LIMIT 1")
+        if first_admin:
+            ex("UPDATE users SET is_owner=1 WHERE id=?", (first_admin["id"],))
     # 老库升级：messages 补文件快照列。
     # 文件库删文件 / 定时清理只清文件，聊天记录留着，靠这三列还能显示“是哪个文件被清理了”
     mcols = [r["name"] for r in q("PRAGMA table_info(messages)")]
@@ -351,7 +361,7 @@ def init_db():
 
 
 # --------------------------------------------------------------------------- #
-# 头像
+# 账号头像（默认：管理员=机器人、普通用户=灰色人形；可自定义上传，不支持移除）
 # --------------------------------------------------------------------------- #
 AVATAR_MAX_BYTES = 2 * 1024 * 1024          # 头像图片上限 2MB
 AVATAR_MIME = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp", "gif": "image/gif"}
@@ -381,17 +391,13 @@ def avatar_info(row):
 def user_payload(row):
     """统一的用户 JSON 结构（带头像版本号）。"""
     _, av = avatar_info(row)
+    keys = row.keys()
     return {"id": row["id"], "username": row["username"],
-            "is_admin": bool(row["is_admin"]), "avatar": av,
-            "chatbg": (row["chatbg"] if "chatbg" in row.keys() else "") or ""}
-
-def avatar_remove(row):
-    name, _ = avatar_info(row)
-    if name:
-        try:
-            os.remove(os.path.join(avatar_dir(), name))
-        except OSError:
-            pass
+            "is_admin": bool(row["is_admin"]),
+            "is_owner": bool(row["is_owner"]) if "is_owner" in keys else False,
+            "quota_mb": to_int(row["quota_mb"], 0) if "quota_mb" in keys else 0,
+            "avatar": av,
+            "chatbg": (row["chatbg"] if "chatbg" in keys else "") or ""}
 
 # --------------------------------------------------------------------------- #
 # 聊天背景 / 壁纸库
@@ -589,6 +595,48 @@ def under_root(path, cfg=None):
     root = os.path.abspath(cfg["storage_root"])
     p = os.path.abspath(path)
     return p == root or p.startswith(root + os.sep)
+
+
+RESERVED_NAME = "admin"   # 保留用户名：仅第一管理员本人的账号可用
+
+
+def is_owner_user(user):
+    try:
+        return bool(to_int(user["is_owner"], 0))
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
+def human_bytes(n):
+    n = max(0, int(n or 0))
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return ("%d %s" % (n, unit)) if unit == "B" else ("%.1f %s" % (n, unit))
+        n /= 1024.0
+
+
+def user_used_bytes(root):
+    """实时统计用户目录实际占用（跳过 .part 上传临时文件）。"""
+    used = 0
+    if os.path.isdir(root):
+        for dirpath, _dirs, files in os.walk(root):
+            for name in files:
+                if name.endswith(".part"):
+                    continue
+                try:
+                    used += os.path.getsize(os.path.join(dirpath, name))
+                except OSError:
+                    pass
+    return used
+
+
+def quota_limit_bytes(user):
+    """该用户的配额上限（字节）；0 = 不限。"""
+    try:
+        qmb = to_int(user["quota_mb"], 0)
+    except (KeyError, IndexError, TypeError):
+        qmb = 0
+    return max(0, qmb) * 1024 * 1024
 
 
 def move_storage_root(old, new):
@@ -1593,6 +1641,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me":
             return self.send_json({"ok": True, "user": user_payload(u)})
 
+        # 我自己的空间占用（所有账号可见）：已用 / 配额上限 / 剩余 / 磁盘剩余
+        if path == "/api/quota":
+            cfg = settings()
+            used = user_used_bytes(user_root(u, cfg))
+            limit = quota_limit_bytes(u)
+            try:
+                disk_free = shutil.disk_usage(os.path.abspath(cfg["storage_root"])).free
+            except Exception:
+                disk_free = 0
+            return self.send_json({"ok": True, "used_bytes": used,
+                                   "quota_mb": max(0, limit // (1024 * 1024)),
+                                   "free_bytes": (max(0, limit - used) if limit > 0 else None),
+                                   "disk_free": disk_free})
+
         # 已清理图片的模糊小图：只给本人，且只能 inline 看，不能当附件下载
         m = re.match(r"^/api/thumb/(\d+)$", path)
         if m:
@@ -1825,13 +1887,20 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/usage":
             if not u["is_admin"]:
                 return self.send_error_json(403, "仅管理员可操作")
+            owner = is_owner_user(u)
             users = to_int(q1("SELECT count(*) n FROM users")["n"], 0)
             msgs = to_int(q1("SELECT count(*) n FROM messages")["n"], 0)
             total = to_int(q1("SELECT COALESCE(sum(size),0) n FROM files")["n"], 0)
+            # 第一管理员可见所有人；其他管理员只见普通用户（管理员名单对其不可见）
+            if owner:
+                rows = q("SELECT id,username,is_admin,is_owner,quota_mb FROM users ORDER BY id")
+            else:
+                rows = q("SELECT id,username,is_admin,is_owner,quota_mb FROM users WHERE is_admin=0 ORDER BY id")
             per = [{"id": r["id"], "username": r["username"], "is_admin": bool(r["is_admin"]),
+                    "is_owner": bool(r["is_owner"]), "quota_mb": to_int(r["quota_mb"], 0),
                     "count": to_int(q1("SELECT count(*) n FROM files WHERE user_id=?", (r["id"],))["n"], 0),
                     "size": to_int(q1("SELECT COALESCE(sum(size),0) n FROM files WHERE user_id=?", (r["id"],))["n"], 0)}
-                   for r in q("SELECT id,username,is_admin FROM users ORDER BY id")]
+                   for r in rows]
             return self.send_json({"ok": True, "users": users, "messages": msgs,
                                    "total_bytes": total, "per_user": per})
 
@@ -1962,11 +2031,12 @@ class Handler(BaseHTTPRequestHandler):
             if len(password) < 6:
                 return self.send_error_json(400, "密码至少 6 位")
             salt, digest = hash_password(password)
-            ex("INSERT INTO users(username,pass_hash,salt,is_admin,created_at) VALUES(?,?,?,?,?)",
-               (username, digest, salt, 1, now_ts()))
+            # 初始化创建的第一个账号即第一管理员（is_owner=1）
+            ex("INSERT INTO users(username,pass_hash,salt,is_admin,is_owner,created_at) VALUES(?,?,?,1,1,?)",
+               (username, digest, salt, now_ts()))
             uid = q1("SELECT id FROM users WHERE username=?", (username,))["id"]
             token, _ = new_session(uid, False)
-            return self.send_json({"ok": True, "user": {"id": uid, "username": username, "is_admin": True, "avatar": 0}},
+            return self.send_json({"ok": True, "user": {"id": uid, "username": username, "is_admin": True, "is_owner": True}},
                                   200, {"Set-Cookie": cookie_header(token, False)})
 
         # 登录
@@ -2034,7 +2104,7 @@ class Handler(BaseHTTPRequestHandler):
             ex("DELETE FROM messages WHERE id=?", (mid,))
             return self.send_json({"ok": True})
 
-        # 更换我的头像（JSON：data 为 dataURL，png/jpg/webp/gif，≤2MB）
+        # 更换我的头像（JSON：data 为 dataURL，png/jpg/webp/gif，≤2MB；不支持移除）
         if path == "/api/me/avatar":
             # base64 会把 2MB 图片膨胀到约 2.7MB，这里放宽请求体上限，
             # 真正的体积校验仍由下面 b64decode 后的 AVATAR_MAX_BYTES 把关
@@ -2049,7 +2119,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(400, "图片数据无效")
             if len(raw) > AVATAR_MAX_BYTES:
                 return self.send_error_json(413, "头像图片不能超过 2MB")
-            avatar_remove(u)
             ext = "jpg" if m.group(1) == "jpeg" else m.group(1)
             name = "%d_%s.%s" % (u["id"], secrets.token_hex(4), ext)
             try:
@@ -2058,13 +2127,6 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as e:
                 return self.send_error_json(500, "头像保存失败：%s" % e)
             ex("UPDATE users SET avatar=? WHERE id=?", (name, u["id"]))
-            row = q1("SELECT * FROM users WHERE id=?", (u["id"],))
-            return self.send_json({"ok": True, "user": user_payload(row)})
-
-        # 移除我的头像
-        if path == "/api/me/avatar/clear":
-            avatar_remove(u)
-            ex("UPDATE users SET avatar='' WHERE id=?", (u["id"],))
             row = q1("SELECT * FROM users WHERE id=?", (u["id"],))
             return self.send_json({"ok": True, "user": user_payload(row)})
 
@@ -2190,6 +2252,8 @@ class Handler(BaseHTTPRequestHandler):
             new = str(body.get("username") or "").strip()
             if len(new) < 2 or len(new) > 32 or re.search(r"[\\/\.\s]", new):
                 return self.send_error_json(400, "用户名至少 2 字，且不能含空格 / \\ .")
+            if new.lower() == RESERVED_NAME and not is_owner_user(u):
+                return self.send_error_json(403, "「%s」为保留用户名，仅第一管理员可用" % RESERVED_NAME)
             if new == u["username"]:
                 return self.send_json({"ok": True, "username": new})
             if q1("SELECT 1 FROM users WHERE username=?", (new,)):
@@ -2239,12 +2303,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(400, "用户名至少 2 字，且不能含空格 / \\ .")
             if len(password) < 6:
                 return self.send_error_json(400, "密码至少 6 位")
+            if username.lower() == RESERVED_NAME:
+                return self.send_error_json(403, "「%s」为保留用户名，仅第一管理员本人可用" % RESERVED_NAME)
             if q1("SELECT 1 FROM users WHERE username=?", (username,)):
                 return self.send_error_json(409, "用户名已存在")
+            want_admin = bool(body.get("is_admin"))
+            if want_admin and not is_owner_user(u):
+                return self.send_error_json(403, "仅第一管理员可创建管理员")
+            if want_admin and not verify_password(str(body.get("confirm") or ""), u["salt"], u["pass_hash"]):
+                return self.send_error_json(403, "密码确认失败，需输入你的登录密码")
+            quota_mb = body.get("quota_mb")
+            if quota_mb is None or str(quota_mb).strip() == "":
+                quota_mb = 500 * 1024 if want_admin else 150 * 1024   # 默认：管理员 500G / 普通用户 150G
+            quota_mb = max(0, to_int(quota_mb, 0))
             salt, digest = hash_password(password)
-            admin = 1 if body.get("is_admin") else 0
-            ex("INSERT INTO users(username,pass_hash,salt,is_admin,created_at) VALUES(?,?,?,?,?)",
-               (username, digest, salt, admin, now_ts()))
+            admin = 1 if want_admin else 0
+            ex("INSERT INTO users(username,pass_hash,salt,is_admin,quota_mb,created_at) VALUES(?,?,?,?,?,?)",
+               (username, digest, salt, admin, quota_mb, now_ts()))
             return self.send_json({"ok": True})
 
         m = re.match(r"^/api/users/(\d+)/delete$", path)
@@ -2253,8 +2328,12 @@ class Handler(BaseHTTPRequestHandler):
             target = q1("SELECT * FROM users WHERE id=?", (uid,))
             if not target:
                 return self.send_error_json(404, "用户不存在")
-            if to_int(target["is_admin"], 0):
-                return self.send_error_json(403, "管理员账号不可删除")
+            if is_owner_user(target):
+                return self.send_error_json(403, "第一管理员身份不可删除")
+            if uid == u["id"]:
+                return self.send_error_json(400, "不能删除自己")
+            if to_int(target["is_admin"], 0) and not is_owner_user(u):
+                return self.send_error_json(403, "仅第一管理员可删除管理员")
             # delete：连同该用户的文件、消息、会话一起删
             fids = [r["id"] for r in q("SELECT id FROM files WHERE user_id=?", (uid,))]
             delete_file_ids(fids)
@@ -2275,6 +2354,67 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 log("删除用户目录失败：%s" % e, "warn")
             return self.send_json({"ok": True})
+
+        # 修改某用户的配额（MB；0 = 不限）。管理员可改普通用户，管理员之间的配额仅第一管理员可改
+        m = re.match(r"^/api/users/(\d+)/quota$", path)
+        if m and u["is_admin"]:
+            target = q1("SELECT * FROM users WHERE id=?", (to_int(m.group(1), 0),))
+            if not target:
+                return self.send_error_json(404, "用户不存在")
+            if to_int(target["is_admin"], 0) and not is_owner_user(u):
+                return self.send_error_json(403, "仅第一管理员可修改管理员配额")
+            quota_mb = max(0, to_int(self.read_json().get("quota_mb"), 0))
+            ex("UPDATE users SET quota_mb=? WHERE id=?", (quota_mb, target["id"]))
+            log("配额调整：%s → %s" % (target["username"],
+                "不限" if quota_mb == 0 else "%d MB" % quota_mb), "warn")
+            return self.send_json({"ok": True, "quota_mb": quota_mb})
+
+        # 升级为管理员：仅第一管理员，需输入自己的登录密码确认
+        m = re.match(r"^/api/users/(\d+)/promote$", path)
+        if m and u["is_admin"]:
+            if not is_owner_user(u):
+                return self.send_error_json(403, "仅第一管理员可设置管理员")
+            target = q1("SELECT * FROM users WHERE id=?", (to_int(m.group(1), 0),))
+            if not target:
+                return self.send_error_json(404, "用户不存在")
+            if to_int(target["is_admin"], 0):
+                return self.send_error_json(400, "该账号已是管理员")
+            if not verify_password(str(self.read_json().get("confirm") or ""), u["salt"], u["pass_hash"]):
+                return self.send_error_json(403, "密码确认失败")
+            ex("UPDATE users SET is_admin=1 WHERE id=?", (target["id"],))
+            log("升级管理员：%s（操作者 %s）" % (target["username"], u["username"]), "warn")
+            return self.send_json({"ok": True})
+
+        # 降级为普通用户：仅第一管理员，免密码（账号文件与配额全保留）
+        m = re.match(r"^/api/users/(\d+)/demote$", path)
+        if m and u["is_admin"]:
+            if not is_owner_user(u):
+                return self.send_error_json(403, "仅第一管理员可调整管理员")
+            target = q1("SELECT * FROM users WHERE id=?", (to_int(m.group(1), 0),))
+            if not target:
+                return self.send_error_json(404, "用户不存在")
+            if is_owner_user(target):
+                return self.send_error_json(403, "第一管理员身份不可变更")
+            if not to_int(target["is_admin"], 0):
+                return self.send_error_json(400, "该账号不是管理员")
+            ex("UPDATE users SET is_admin=0 WHERE id=?", (target["id"],))
+            log("降级管理员：%s（操作者 %s）" % (target["username"], u["username"]), "warn")
+            return self.send_json({"ok": True})
+
+        # 上传前的整批预检：按当前用户目录实际占用 + 本批总大小判断（配额 0 = 不限）
+        if path == "/api/quota/precheck":
+            body = self.read_json()
+            sizes = body.get("sizes")
+            if not isinstance(sizes, list):
+                return self.send_error_json(400, "参数错误")
+            need = 0
+            for s in sizes[:2000]:
+                need += max(0, to_int(s, 0))
+            used = user_used_bytes(user_root(u))
+            limit = quota_limit_bytes(u)
+            ok = True if limit <= 0 else (used + need <= limit)
+            return self.send_json({"ok": ok, "used_bytes": used, "need_bytes": need,
+                                   "free_bytes": (max(0, limit - used) if limit > 0 else None)})
 
         if path == "/api/settings":
             if not u["is_admin"]:
@@ -2409,6 +2549,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error_json(413, "文件超过 %d MB 上限" % (max_bytes // (1024 * 1024)))
 
         root = user_root(u, cfg)
+        # 配额兜底：整批预检通过后到实际写入之间可能已有变化，这里按目录实时占用再拦一次；
+        # 校验发生在写盘之前，超限文件一个字节都不会落盘
+        limit_bytes = quota_limit_bytes(u)
+        if limit_bytes > 0:
+            used_now = user_used_bytes(root)
+            if used_now + total > limit_bytes:
+                return self.send_error_json(
+                    413, "空间不足：已用 %s / 上限 %s，剩余 %s，本文件需 %s"
+                         % (human_bytes(used_now), human_bytes(limit_bytes),
+                            human_bytes(max(0, limit_bytes - used_now)), human_bytes(total)))
         ym = datetime.now().strftime("%Y%m")
         folder = os.path.join(root, ym)
         try:

@@ -120,7 +120,7 @@
           <span class="user-av" id="userAv"></span>
         </button>
         <div class="dd-menu hidden" id="userMenu">
-          <div class="umh">
+          <div class="umh" data-act="account" role="button" title="账户设置">
             <span class="umh-name" id="umhName"></span>
           </div>
           <div class="dd-sep"></div>
@@ -294,7 +294,20 @@
       <div class="panel" id="panelAccount">
         <div class="panel-head"><h2>账号管理</h2><div class="desc" id="accountDesc">管理员可创建、删除其他账号</div></div>
         <div class="panel-body">
-          <div class="avatar-row" id="avatarBlock"></div>
+          <div class="ps-card" id="profileSpaceCard">
+            <div class="ps-row1">
+              <div class="avatar-row" id="avatarBlock"></div>
+              <div class="ps-id">
+                <span class="ps-name" id="profileName">—</span>
+                <span class="badge" id="profileRole" hidden></span>
+                <button type="button" class="ps-pen" id="btnRenameInline" title="修改用户名">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="ps-line"></div>
+            <div class="ps-row2" id="mySpaceCard"></div>
+          </div>
           <input type="file" id="avatarInput" accept="image/*" hidden>
           <hr class="sep">
           <div class="act-list">
@@ -308,14 +321,21 @@
               <span class="act-txt"><b>修改密码</b><em>修改我自己的登录密码</em></span>
               <span class="act-go">›</span>
             </button>
-            <button class="act-row" id="rowRename" type="button">
-              <span class="act-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20c.6-3.6 3.6-5.6 7.2-5.6s6.6 2 7.2 5.6"/></svg></span>
-              <span class="act-txt"><b>修改用户名</b><em id="rowRenameVal">当前：—</em></span>
-              <span class="act-go">›</span>
-            </button>
           </div>
           <hr class="sep">
-          <div class="user-list" id="userList"></div>
+          <div id="userGroups" hidden>
+            <div class="grp-search"><input class="input" id="userSearch" placeholder="搜索用户名…" autocomplete="off"></div>
+            <div id="grpAdminWrap" hidden>
+              <div class="user-group">管理员</div>
+              <div class="grp-bar" id="grpAdminBar" type="button"></div>
+              <div class="grp-list hidden" id="grpAdminList"></div>
+            </div>
+            <div id="grpUserWrap" hidden>
+              <div class="user-group">普通用户</div>
+              <div class="grp-bar" id="grpUserBar" type="button"></div>
+              <div class="grp-list hidden" id="grpUserList"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -441,11 +461,45 @@
     <div class="modal-body">
       <label class="field"><span>用户名</span><input class="input" id="newUser" placeholder="至少 2 字，不含空格 / . \"></label>
       <label class="field"><span>初始密码</span><input class="input" id="newPass" type="password" placeholder="至少 6 位"></label>
-      <label class="switch-row"><input type="checkbox" id="newAdmin"> 设为管理员</label>
+      <label class="switch-row" id="newAdminRow"><input type="checkbox" id="newAdmin"> 设为管理员</label>
+      <label class="field"><span>空间配额（GB，0 = 不限）</span><input class="input" id="newQuota" type="number" min="0" placeholder="150"></label>
+      <p class="hint" id="newQuotaHint">普通用户默认 150 GB；勾选「设为管理员」自动改为 500 GB，均可手改</p>
+      <p class="hint" id="addUserDisk">磁盘剩余读取中…</p>
     </div>
     <div class="modal-foot">
       <button class="btn" id="addUserCancel" type="button">取消</button>
       <button class="btn btn-primary" id="btnAddUser" type="button">创建账号</button>
+    </div>
+  </div>
+</div>
+
+<!-- 账号操作（点击用户行弹出：改配额 / 升降级 / 删除） -->
+<div id="userOpModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>账号操作</h3>
+      <button class="modal-x" id="userOpClose" type="button" title="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <b id="opName" style="font-size:14px;">—</b>
+        <span class="badge" id="opRole" style="display:none;"></span>
+      </div>
+      <p class="hint" id="opStat">—</p>
+      <label class="field"><span>空间配额（GB，0 = 不限）</span><input class="input" id="opQuota" type="number" min="0" placeholder="0"></label>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="btn btn-primary" id="opQuotaSave" type="button">保存配额</button>
+        <button class="btn" id="opPromote" type="button">设为管理员</button>
+        <button class="btn" id="opDemote" type="button">降为普通用户</button>
+      </div>
+      <p class="hint" id="opHint">改小配额不删已有文件，只拒绝新上传；删到限额下自动恢复</p>
+      <hr class="sep">
+      <div class="btn-row">
+        <button class="btn btn-danger" id="opDelete" type="button">删除账号</button>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="userOpCancel" type="button">关闭</button>
     </div>
   </div>
 </div>
