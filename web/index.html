@@ -292,7 +292,6 @@
     <div class="settings-wrap">
 
       <div class="panel" id="panelAccount">
-        <div class="panel-head"><h2>账号管理</h2><div class="desc" id="accountDesc">管理员可创建、删除其他账号</div></div>
         <div class="panel-body">
           <div class="ps-card" id="profileSpaceCard">
             <div class="ps-row1">
@@ -310,6 +309,10 @@
           </div>
           <input type="file" id="avatarInput" accept="image/*" hidden>
           <hr class="sep">
+          <div class="sec fold-row"><h3>账号管理</h3><span class="desc" id="accountDesc">创建、重置、删除账号</span>
+            <button class="btn btn-sm sec-fold" id="btnAcctFold" type="button">展开 ▾</button>
+          </div>
+          <div id="acctFields" class="hidden">
           <div class="act-list">
             <button class="act-row" id="rowAddUser" type="button" hidden>
               <span class="act-ico"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
@@ -336,13 +339,17 @@
               <div class="grp-list hidden" id="grpUserList"></div>
             </div>
           </div>
+          </div>
         </div>
       </div>
 
       <div class="panel" id="panelClean">
         <div class="panel-head"><h2>偏好设置</h2><div class="desc">记住密码、安全提醒与自动清理，一起保存</div></div>
         <div class="panel-body">
-          <div class="sec"><h3>访问与安全</h3></div>
+          <div class="sec fold-row"><h3>访问与安全</h3>
+            <button class="btn btn-sm sec-fold" id="btnSecAccess" type="button">展开 ▾</button>
+          </div>
+          <div id="secAccessFields" class="hidden">
           <div class="field-row">
             <label class="field"><span>记住密码有效期</span>
               <select class="input" id="setSessionHours">
@@ -355,6 +362,7 @@
           <p class="hint">勾选「记住密码」后免登录的时长；到期后需重新登录，本机记住的密码会自动回填，不想用了可在登录页点「清除密码」。不勾选时关闭浏览器即需重新登录。</p>
           <label class="switch-row"><input type="checkbox" id="setLanGuard"> 非局域网访问时弹安全提醒</label>
           <p class="hint">局域网内访问不受打扰；从公网访问时提醒你确认令牌与 HTTPS。</p>
+          </div>
 
           <div class="sec fold-row"><h3>定期清理</h3>
             <button class="btn btn-sm sec-fold" id="btnCleanFold" type="button">展开 ▾</button>
@@ -381,26 +389,35 @@
       <div class="panel" id="panelStorage">
         <div class="panel-head"><h2>存储设置</h2><div class="desc">所有文件保存在服务端；每个账号按用户名单独建子目录</div></div>
         <div class="panel-body">
-          <div class="field-row">
-            <label class="field grow"><span>存储目录（留空＝不修改）</span><input class="input" id="setStorage" placeholder="当前保存在：读取中…" autocomplete="off" spellcheck="false"></label>
-            <button class="btn" id="btnSaveStorage">切换并搬移</button>
+          <div class="sec fold-row"><h3>存储目录</h3>
+            <button class="btn btn-sm sec-fold" id="btnStorageFold" type="button">展开 ▾</button>
           </div>
-          <p class="hint">灰字就是现在实际保存的位置。要换到别的磁盘或共享文件夹，在这里填新的绝对路径再点「切换并搬移」，各账号的子目录会整体搬过去；留空表示保持不动。</p>
-          <div class="storage-stat" id="storageStat"></div>
-          <div class="btn-row">
-            <button class="btn" id="btnSweepText">一键整理文字</button>
-            <button class="btn btn-danger" id="btnPurgeAll">一键清除文件</button>
+          <div id="storageFields" class="hidden">
+            <div class="field-row">
+              <label class="field grow"><input class="input" id="setStorage" placeholder="当前保存在：读取中…" autocomplete="off" spellcheck="false"></label>
+              <button class="btn" id="btnSaveStorage">切换并搬移</button>
+            </div>
+            <p class="hint">灰字就是现在实际保存的位置。要换到别的磁盘或共享文件夹，在这里填新的绝对路径再点「切换并搬移」，各账号的子目录会整体搬过去；留空表示保持不动。</p>
+            <div class="storage-stat" id="storageStat"></div>
+            <div class="btn-row">
+              <button class="btn" id="btnSweepText">一键整理文字</button>
+              <button class="btn btn-danger" id="btnPurgeAll">一键清除文件</button>
+            </div>
+            <p class="hint">1. 一键整理文字，会将对话框里可见文字（1000 字符内）合并成一个 txt 文件并下载本地。</p>
+            <p class="hint">2. 一键清除会永久删除当前账号的全部文件（账号与设置保留），需输入当前账号密码确认。</p>
           </div>
-          <p class="hint">1. 一键整理文字，会将对话框里可见文字（1000 字符内）合并成一个 txt 文件并下载本地。</p>
-          <p class="hint">2. 一键清除会永久删除当前账号的全部文件（账号与设置保留），需输入当前账号密码确认。</p>
 
-          <div class="sec"><h3>备份与恢复</h3><span class="desc">换机器、重装前先导一份</span></div>
-          <div class="btn-row">
-            <button class="btn" id="btnBackupExport" type="button">导出备份</button>
-            <button class="btn" id="btnBackupImport" type="button">恢复备份</button>
-            <input type="file" id="fileBackup" accept=".zip,application/zip" class="hidden">
+          <div class="sec fold-row"><h3>备份与恢复</h3><span class="desc">换机器、重装前先导一份</span>
+            <button class="btn btn-sm sec-fold" id="btnBackupFold" type="button">展开 ▾</button>
           </div>
-          <p class="hint">备份包含账号、聊天记录、文件清单和全部设置（<b>不含文件本体</b>，文件请直接备份上面的存储目录）。恢复会覆盖当前数据，恢复前自动把旧库留成 app.db.bak-时间，确认没问题后再手动删。</p>
+          <div id="backupFields" class="hidden">
+            <div class="btn-row">
+              <button class="btn" id="btnBackupExport" type="button">导出备份</button>
+              <button class="btn" id="btnBackupImport" type="button">恢复备份</button>
+              <input type="file" id="fileBackup" accept=".zip,application/zip" class="hidden">
+            </div>
+            <p class="hint">备份包含账号、聊天记录、文件清单和全部设置（<b>不含文件本体</b>，文件请直接备份上面的存储目录）。恢复会覆盖当前数据，恢复前自动把旧库留成 app.db.bak-时间，确认没问题后再手动删。</p>
+          </div>
         </div>
       </div>
 

@@ -477,9 +477,12 @@ html[data-theme="dark"] .wall-grid::-webkit-scrollbar-thumb{background:rgba(200,
   display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sec h3{font-size:13.5px;font-weight:700;color:var(--text)}
 .sec .desc{font-size:12px;color:var(--muted)}
+/* 面板正文第一个 sec 顶格：不吃上边距，也不画与标题栏重复的分割线 */
+.panel-body > .sec:first-child{margin-top:0;padding-top:0;border-top:none}
 /* 折叠行：标题与按钮垂直居中对齐，按钮不占标题基线 */
-.sec.fold-row{align-items:center}
-.sec .sec-fold{margin-left:auto;padding:4px 12px;font-size:12.5px;line-height:1.4}
+.sec.fold-row{align-items:center;flex-wrap:nowrap}
+.sec.fold-row .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.sec .sec-fold{margin-left:auto;padding:4px 12px;font-size:12.5px;line-height:1.4;flex:none}
 .field-row .field{flex:1;min-width:180px}
 .field-row.four .field{min-width:120px}
 .field-row .grow{flex:2}

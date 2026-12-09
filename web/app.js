@@ -487,7 +487,7 @@ function showApp() {
   $('panelAccount').classList.toggle('hidden', false);
   var addRow = $('rowAddUser');
   if (addRow) addRow.hidden = !(state.user && state.user.is_admin);
-  $('accountDesc').textContent = (state.user && state.user.is_admin) ? '管理员可创建、重置、删除其他账号' : '仅管理员可管理账号；你可修改自己的密码';
+  $('accountDesc').textContent = (state.user && state.user.is_admin) ? '创建、重置、删除账号' : '你可在此修改自己的密码';
   $('panelClean').classList.toggle('hidden', !(state.user && state.user.is_admin));
   $('panelStorage').classList.toggle('hidden', !(state.user && state.user.is_admin));
   $('lanWarn').classList.toggle('hidden', !state.lanWarn);
@@ -3430,12 +3430,18 @@ function bind() {
   $('mirrorCancel').onclick = closeMirrorModal;
   $('mirrorModal').onclick = function (e) { if (e.target === this) closeMirrorModal(); };
   $('btnSaveMirror').onclick = saveMirror;
-  // 定期清理参数区：默认收起，点按钮展开/收起
-  $('btnCleanFold').onclick = function () {
-    var f = $('cleanFields');
-    var folded = f.classList.toggle('hidden');
-    this.textContent = folded ? '展开 ▾' : '收起 ▴';
-  };
+  // 各设置区块折叠：默认收起，点标题行按钮展开/收起
+  function bindSecFold(btnId, boxId) {
+    $(btnId).onclick = function () {
+      var folded = $(boxId).classList.toggle('hidden');
+      this.textContent = folded ? '展开 ▾' : '收起 ▴';
+    };
+  }
+  bindSecFold('btnCleanFold', 'cleanFields');
+  bindSecFold('btnSecAccess', 'secAccessFields');
+  bindSecFold('btnStorageFold', 'storageFields');
+  bindSecFold('btnBackupFold', 'backupFields');
+  bindSecFold('btnAcctFold', 'acctFields');
   $('btnSweepText').onclick = sweepVisibleText;
   $('ddTheme').querySelector('.dd-btn').onclick = function (e) {
     e.stopPropagation();
