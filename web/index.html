@@ -23,8 +23,8 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件传输助手</title>
-<link rel="stylesheet" href="style.css?v=1.0.63">
-<link rel="icon" href="icon.png?v=1.0.63" type="image/png">
+<link rel="stylesheet" href="style.css?v=1.0.64">
+<link rel="icon" href="icon.png?v=1.0.64" type="image/png">
 </head>
 <body>
 <!-- 全屏背景层：壁纸铺在顶栏 / 输入框 / 聊天区底下，玻璃才有东西可磨 -->
@@ -34,7 +34,7 @@
 <div id="authScreen" class="auth-wrap">
   <div class="auth-card">
     <div class="auth-logo">
-      <img src="icon.png?v=1.0.63" alt="" width="56" height="56">
+      <img src="icon.png?v=1.0.64" alt="" width="56" height="56">
     </div>
     <h1 id="authTitle">文件传输助手</h1>
     <p class="auth-sub" id="authSub">登录你的账号，收发只属于你的文件</p>
@@ -87,7 +87,7 @@
     </div>
     <div class="brand">
       <span class="brand-ico">
-        <img src="icon.png?v=1.0.63" alt="" width="32" height="32">
+        <img src="icon.png?v=1.0.64" alt="" width="32" height="32">
       </span>
       <span class="brand-name">文件传输助手</span>
     </div>
@@ -324,10 +324,15 @@
         <div class="panel-body">
           <div class="sec"><h3>访问与安全</h3></div>
           <div class="field-row">
-            <label class="field"><span>记住密码有效期（小时）</span>
-              <input class="input" id="setSessionHours" type="number" min="0" placeholder="0"></label>
+            <label class="field"><span>记住密码有效期</span>
+              <select class="input" id="setSessionHours">
+                <option value="5">5 小时</option>
+                <option value="24">24 小时</option>
+                <option value="72">3 天</option>
+                <option value="168">7 天</option>
+              </select></label>
           </div>
-          <p class="hint">勾选「记住密码」后免登录的时长；0 表示长期记住（10 年）。不勾选时关闭浏览器即需重新登录。</p>
+          <p class="hint">勾选「记住密码」后免登录的时长；到期后需重新登录，本机记住的密码会自动回填，不想用了可在登录页点「清除密码」。不勾选时关闭浏览器即需重新登录。</p>
           <label class="switch-row"><input type="checkbox" id="setLanGuard"> 非局域网访问时弹安全提醒</label>
           <p class="hint">局域网内访问不受打扰；从公网访问时提醒你确认令牌与 HTTPS。</p>
 
@@ -543,7 +548,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=1.0.63"></script>
+<script src="app.js?v=1.0.64"></script>
 </body>
 </html>
 

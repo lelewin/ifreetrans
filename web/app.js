@@ -2303,7 +2303,9 @@ function confirmDelete(ids) {
 function loadSettings() {
   api('/api/settings').then(function (d) {
     var s = d.settings; state.settings = s;
-    $('setSessionHours').value = s.session_hours;
+    var _sh = String(s.session_hours || '');
+    if (['5', '24', '72', '168'].indexOf(_sh) < 0) _sh = '24';
+    $('setSessionHours').value = _sh;
     $('setLanGuard').checked = s.lan_guard !== '0';
     $('setThumbKeep').checked = s.thumb_keep !== '0';
     $('setCleanDays').value = s.cleanup_days;
@@ -3072,7 +3074,7 @@ function bind() {
   };
   $('btnSaveSettings').onclick = function () {
     var body = {
-      session_hours: +$('setSessionHours').value || 0,
+      session_hours: +$('setSessionHours').value || 24,
       lan_guard: $('setLanGuard').checked,
       cleanup_days: +$('setCleanDays').value || 0,
       cleanup_max_mb: +$('setCleanMb').value || 0,

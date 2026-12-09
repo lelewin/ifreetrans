@@ -42,7 +42,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.63"
+VERSION = "1.0.64"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
@@ -81,8 +81,9 @@ def _env_int(name, default):
 DEFAULT_PORT = _env_int("LT_PORT", 28910)
 
 DEFAULT_SETTINGS = {
-    # 登录有效期（小时）：勾选"记住密码"后该浏览器免登录的时长；0 = 长期记住（10 年）
-    "session_hours": "0",
+    # 登录有效期（小时）：勾选"记住密码"后该浏览器免登录的时长
+    # 只允许 5 / 24 / 72 / 168；0 为历史值（10 年），仅兼容旧数据、不再作为可选项
+    "session_hours": "24",
     # 不勾"记住密码"时的兜底会话时长（小时），关浏览器即失效，这里只防长期挂着
     "temp_session_hours": "12",
     "lan_guard": "1",          # 非局域网访问时弹安全提醒
@@ -2263,6 +2264,10 @@ class Handler(BaseHTTPRequestHandler):
                     v = to_int(body[key], -1)
                     if v < 0:
                         return self.send_error_json(400, "%s 必须是非负整数" % key)
+                    # 记住密码时长只允许四档，防止绕过前端写 0（长期）或超大值
+                    if key == "session_hours" and v not in (5, 24, 72, 168):
+                        return self.send_error_json(
+                            400, "记住密码有效期只能是 5 小时 / 24 小时 / 3 天 / 7 天")
                     patch[key] = str(v)
             if "lan_guard" in body:
                 patch["lan_guard"] = "1" if body["lan_guard"] else "0"
