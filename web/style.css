@@ -135,18 +135,20 @@ html[data-theme="dark"] .sw-default{background:linear-gradient(135deg,#20242b,#1
   margin-top:2px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .bgc-sec-t{font-size:12px;font-weight:700;color:var(--text)}
 .bgc-sec-s{font-size:11.5px;color:var(--muted)}
-.bing-row{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;
+/* flex:none 必需：父级 .modal-body 是带 max-height 的纵向 flex 滚动容器，
+   本行又有 overflow-y:hidden，默认 flex-shrink:1 会把高度压扁、缩略图被裁掉下半截 */
+.bing-row{display:flex;flex:none;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;
   scrollbar-width:thin;-webkit-overflow-scrolling:touch}
 .bing-it{position:relative;flex:none;width:104px;height:59px;border-radius:10px;overflow:hidden;
   border:1px solid var(--line);background:var(--sunken);padding:0;cursor:pointer}
 .bing-it img{width:100%;height:100%;object-fit:contain;display:block}
-/* 两处壁纸区都用可见的细滚动条（必应横向 / 壁纸库纵向） */
-.bing-row::-webkit-scrollbar,#wallGrid::-webkit-scrollbar{height:7px;width:7px}
-.bing-row::-webkit-scrollbar-thumb,#wallGrid::-webkit-scrollbar-thumb{
+/* 两处壁纸区都是横向滑动，共用可见的细滚动条 */
+.bing-row::-webkit-scrollbar,.wall-grid::-webkit-scrollbar{height:7px;width:7px}
+.bing-row::-webkit-scrollbar-thumb,.wall-grid::-webkit-scrollbar-thumb{
   background:rgba(120,140,170,.5);border-radius:4px}
 html[data-theme="dark"] .bing-row::-webkit-scrollbar-thumb,
-html[data-theme="dark"] #wallGrid::-webkit-scrollbar-thumb{background:rgba(200,215,235,.28)}
-.bing-row::-webkit-scrollbar-track,#wallGrid::-webkit-scrollbar-track{background:transparent}
+html[data-theme="dark"] .wall-grid::-webkit-scrollbar-thumb{background:rgba(200,215,235,.28)}
+.bing-row::-webkit-scrollbar-track,.wall-grid::-webkit-scrollbar-track{background:transparent}
 .bing-it.on{box-shadow:0 0 0 2px var(--accent);border-color:transparent}
 .bing-ck{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;
   background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;
@@ -154,12 +156,14 @@ html[data-theme="dark"] #wallGrid::-webkit-scrollbar-thumb{background:rgba(200,2
 .bing-dt{position:absolute;left:0;right:0;bottom:0;font-size:10px;line-height:1.5;color:#fff;
   text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.55))}
 .bing-ph{font-size:11.5px;color:var(--muted);padding:16px 2px}
-/* 壁纸库（存在 NAS 的 wallpapers 目录，可点用、可删除） */
-#chatBgBody{max-height:min(64vh,540px);overflow-y:auto;overscroll-behavior:contain}
-.wall-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-/* 壁纸库自己滚：缩略图整张显示，条目多时出竖向滚动条 */
-#wallGrid{max-height:224px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:2px}
-.wall-it{position:relative;height:66px;border-radius:10px;overflow:hidden;cursor:pointer;
+/* 壁纸库（存在 NAS 的 wallpapers 目录，可点用、可删除）：与必应一致，横向单排左右滑 */
+/* 纵向滚动只交给外层 .ap-stage，这里不再单独滚，避免右侧出现两根滚动条 */
+#chatBgBody{overscroll-behavior:contain}
+/* flex:none 防止父级纵向 flex 容器把本行压扁（与 .bing-row 同理） */
+.wall-grid{display:flex;flex:none;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;
+  scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+#wallGrid{flex:none}
+.wall-it{position:relative;flex:none;width:104px;height:59px;border-radius:10px;overflow:hidden;cursor:pointer;
   border:1px solid var(--line);background:var(--sunken)}
 .wall-it img{width:100%;height:100%;object-fit:contain;display:block}
 .wall-it.on{box-shadow:0 0 0 2px var(--accent);border-color:transparent}
@@ -186,6 +190,9 @@ html[data-theme="dark"] #wallGrid::-webkit-scrollbar-thumb{background:rgba(200,2
 }
 .chat-list img{-webkit-user-drag:none}
 .msg{display:flex;gap:10px;margin-bottom:12px;align-items:flex-start;flex:none;min-width:0;max-width:100%}
+/* 新消息轻微淡入上移；首屏整批加载不加 msg-in，避免几十条一起动画掉帧 */
+@keyframes msgIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.msg.msg-in{animation:msgIn .2s cubic-bezier(.22,.7,.3,1) both}
 .msg.mine{flex-direction:row-reverse}
 .avatar{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
   font-size:12px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent-2),var(--accent));overflow:hidden}
@@ -399,8 +406,11 @@ html[data-theme="dark"] #wallGrid::-webkit-scrollbar-thumb{background:rgba(200,2
 /* 聊天搜索条：悬浮嵌在聊天区内部顶部，盖在聊天背景上，不脱离聊天框 */
 #view-chat{position:relative}
 #view-chat .lib-searchbar{position:absolute;top:10px;left:var(--rail);right:var(--rail);margin:0;z-index:6;
-  background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
-  border-color:var(--glass-line,var(--line))}
+  background:var(--glass-fill);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border-color:var(--glass-line,var(--line));box-shadow:var(--glass-rim);
+  transition:backdrop-filter .18s ease,-webkit-backdrop-filter .18s ease,background .18s ease}
+/* 滚动中暂时关掉悬浮条的毛玻璃：每帧重算 blur 是列表滑动掉帧的主因 */
+#view-chat .lib-searchbar.scrolling{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--panel-2)}
 .chat-list{padding-top:58px}   /* 给悬浮搜索条留出空间 */
 /* 搜索命中的消息：黄色描边高亮；当前定位到的那条用蓝色 + 呼吸闪烁 */
 .msg.hit .bubble{box-shadow:0 0 0 2px #f7c948,0 6px 16px -8px rgba(247,201,72,.55);border-radius:inherit}
@@ -686,22 +696,30 @@ html[data-theme="dark"] mark{background:rgba(250,204,21,.32)}
 :root{
   --glass:rgba(255,255,255,.52);
   --glass-2:rgba(255,255,255,.66);
-  --glass-line:rgba(255,255,255,.72);
+  /* 液态玻璃：斜向镜面高光叠在半透明底上 */
+  --glass-fill:linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.04) 44%,rgba(255,255,255,.26)),rgba(255,255,255,.52);
+  --glass-fill-2:linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.04) 44%,rgba(255,255,255,.26)),rgba(255,255,255,.66);
+  --glass-line:rgba(255,255,255,.80);
   --glass-solid:rgba(247,250,254,1);
-  --glass-blur:saturate(180%) blur(20px);
-  --glass-edge:inset 0 1px 0 rgba(255,255,255,.75);
+  --glass-blur:saturate(180%) blur(20px) brightness(1.04);
+  /* 边缘折射亮边 + 悬浮阴影 */
+  --glass-rim:inset 0 1px 0 rgba(255,255,255,.95),inset 1px 0 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.32),0 18px 40px -24px rgba(20,35,60,.42);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.85);
   --glass-shadow:0 18px 40px -24px rgba(20,35,60,.42);
   --field-bg:rgba(255,255,255,.62);
 }
 html[data-theme="dark"]{
-  --glass:rgba(16,20,28,.52);
-  --glass-2:rgba(22,28,40,.72);
-  --glass-line:rgba(255,255,255,.10);
+  --glass:rgba(14,19,28,.52);
+  --glass-2:rgba(14,19,28,.66);
+  --glass-fill:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 44%,rgba(255,255,255,.09)),rgba(14,19,28,.52);
+  --glass-fill-2:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 44%,rgba(255,255,255,.09)),rgba(14,19,28,.66);
+  --glass-line:rgba(255,255,255,.14);
   --glass-solid:rgba(11,16,24,1);
-  --glass-blur:saturate(150%) blur(22px);
-  --glass-edge:inset 0 1px 0 rgba(255,255,255,.06);
+  --glass-blur:saturate(150%) blur(22px) brightness(1.08);
+  --glass-rim:inset 0 1px 0 rgba(255,255,255,.18),inset 1px 0 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(255,255,255,.05),0 18px 44px -24px rgba(0,0,0,.75);
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.10);
   --glass-shadow:0 18px 44px -24px rgba(0,0,0,.75);
-  --field-bg:rgba(255,255,255,.07);
+  --field-bg:rgba(255,255,255,.08);
 }
 /* 柔光底：四团光斑 + 底色 */
 body::before{
@@ -742,37 +760,37 @@ body::before{transition:opacity .3s ease}
 /* 聊天区默认背景稍微压一层，保证空态文字/时间戳在彩底上仍清楚（选了壁纸/纯色时不生效） */
 .chat-list:not(.bg-preset):not(.bg-img):not(.has-bg){background-color:rgba(255,255,255,.30)}
 html[data-theme="dark"] .chat-list:not(.bg-preset):not(.bg-img):not(.has-bg){background-color:rgba(8,12,20,.34)}
-/* 顶栏 / 输入区 */
+/* 顶栏 / 输入区：液态玻璃 = 镜面渐变填充 + 模糊 + 折射亮边 */
 .topbar{
-  background:var(--glass); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-bottom-color:var(--glass-line); box-shadow:var(--glass-edge);
+  background:var(--glass-fill); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-bottom-color:var(--glass-line); box-shadow:var(--glass-rim);
 }
 .composer{
-  background:var(--glass); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-top-color:var(--glass-line); box-shadow:var(--glass-edge);
+  background:var(--glass-fill); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-top-color:var(--glass-line); box-shadow:var(--glass-rim);
 }
 /* 卡片 / 面板 */
 .panel{
-  background:var(--glass); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-color:var(--glass-line); box-shadow:var(--glass-edge),var(--glass-shadow);
+  background:var(--glass-fill); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-color:var(--glass-line); box-shadow:var(--glass-rim);
 }
 .panel-head{background:rgba(255,255,255,.28)}
 html[data-theme="dark"] .panel-head{background:rgba(255,255,255,.04)}
 /* 弹窗 / 下拉 / 搜索面板 */
 .modal-card,.cfdlg{
-  background:var(--glass-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-color:var(--glass-line); box-shadow:0 30px 70px -28px rgba(10,20,40,.55),var(--glass-edge);
+  background:var(--glass-fill-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-color:var(--glass-line); box-shadow:0 30px 70px -28px rgba(10,20,40,.55),var(--glass-rim);
 }
 .dd-menu{
-  background:var(--glass-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-color:var(--glass-line); box-shadow:var(--glass-edge),var(--glass-shadow);
+  background:var(--glass-fill-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-color:var(--glass-line); box-shadow:var(--glass-rim);
 }
 .search-panel{
   background:var(--glass-solid); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
 }
 .auth-card{
-  background:var(--glass-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
-  border-color:var(--glass-line); box-shadow:0 26px 60px -28px rgba(10,20,40,.5),var(--glass-edge);
+  background:var(--glass-fill-2); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+  border-color:var(--glass-line); box-shadow:0 26px 60px -28px rgba(10,20,40,.5),var(--glass-rim);
 }
 .auth-wrap{background:transparent}   /* 让柔光底透上来 */
 /* 输入框：跟着玻璃半透明，避免一片死白 */
@@ -800,8 +818,8 @@ html[data-theme="dark"] .btn{background:rgba(255,255,255,.07);border-color:rgba(
   position:relative;z-index:1;width:66%;height:60px;border-radius:11px;
   display:flex;align-items:center;justify-content:center;gap:8px;
   font-size:12px;font-weight:600;letter-spacing:.3px;
-  background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
-  border:1px solid var(--glass-line);box-shadow:var(--glass-edge),var(--glass-shadow);
+  background:var(--glass-fill);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);
+  border:1px solid var(--glass-line);box-shadow:var(--glass-rim);
   color:var(--text);
 }
 .gls-demo i{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
@@ -818,6 +836,19 @@ html[data-theme="dark"] .btn{background:rgba(255,255,255,.07);border-color:rgba(
   background:var(--sunken);border:1px solid var(--line);color:var(--muted);text-align:center}
 .gls-chip.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600}
 .gls-tip{font-size:11.5px;color:var(--muted);line-height:1.7;padding:6px 2px 0}
+
+/* ==========================================================================
+   外观设置统一面板：页签 + 内容舞台（主题色/背景/玻璃/时间文字共用）
+   ========================================================================== */
+.app-wrap{max-width:460px}
+.ap-tabs{display:flex;gap:6px;padding:12px 18px 0;flex-wrap:wrap}
+.ap-tabs button{padding:7px 12px;border-radius:9px;font-size:12.5px;color:var(--muted);
+  background:transparent;border:1px solid transparent;white-space:nowrap}
+.ap-tabs button:hover{background:var(--sunken);color:var(--text)}
+.ap-tabs button.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:600}
+.ap-stage{overflow-y:auto;max-height:min(60vh,500px);overscroll-behavior:contain;padding:0 18px}
+.ap-stage>.ap-pane{padding:2px 0}
+.ap-stage .modal-body{padding:14px 0 4px}
 
 /* ==========================================================================
    时间文字样式面板

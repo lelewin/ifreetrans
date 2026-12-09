@@ -217,10 +217,7 @@ function refreshThemeUI() {
       return '<button type="button" data-v="' + it.v + '" class="' + (it.v === cur ? 'on' : '') + '">' + esc(it.text) + '</button>';
     }).join('') +
       '<div class="dd-sep"></div>' +
-      '<button type="button" data-act="custom">自定义</button>' +
-      '<button type="button" data-act="chatbg">聊天背景</button>' +
-      '<button type="button" data-act="glass">玻璃效果</button>' +
-      '<button type="button" data-act="meta">时间文字</button>';
+      '<button type="button" data-act="appearance">外观设置</button>';
   }
   if ($('ddTheme')) {
     $('ddTheme').setAttribute('title', '主题 / 主题色');
@@ -238,11 +235,29 @@ function renderAccentPanel() {
     '<button type="button" class="btn btn-sm" id="accentReset">恢复默认</button></div>';
   bindAccentWheel();
 }
-function openAccentModal() {
-  renderAccentPanel();
-  $('accentModal').classList.remove('hidden');
+/* ---------- 外观设置统一面板：四个子页签共用一个弹窗 ---------- */
+var AP_TABS = ['accent', 'bg', 'glass', 'meta'];
+var apCurrent = 'accent';
+function openAppearance(tab) {
+  if (AP_TABS.indexOf(tab) < 0) tab = 'accent';
+  apCurrent = tab;
+  var m = $('appearanceModal'); if (!m) return;
+  m.querySelectorAll('.ap-tabs button').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-ap') === tab);
+  });
+  m.querySelectorAll('.ap-pane').forEach(function (p) {
+    p.classList.toggle('hidden', p.getAttribute('data-pane') !== tab);
+  });
+  if (tab === 'accent') renderAccentPanel();
+  else if (tab === 'bg') renderChatBgPanel();
+  else if (tab === 'glass') renderGlassPanel();
+  else if (tab === 'meta') renderMetaPanel();
+  m.classList.remove('hidden');
 }
-function closeAccentModal() { $('accentModal').classList.add('hidden'); }
+function closeAppearance() { var m = $('appearanceModal'); if (m) m.classList.add('hidden'); }
+/* 旧入口别名：保留调用点不报错，统一转到外观面板对应页签 */
+function openAccentModal() { openAppearance('accent'); }
+function closeAccentModal() { closeAppearance(); }
 function applyTheme(pref, remember) {
   document.documentElement.setAttribute('data-theme', themeReal(pref));
   if (remember) {
@@ -626,22 +641,40 @@ function applyGlass(cfg) {
   var root = document.documentElement;
   var dark = root.getAttribute('data-theme') === 'dark';
   if (!c.on) {
-    root.style.setProperty('--glass', dark ? 'rgba(20,26,36,.97)' : 'rgba(255,255,255,.975)');
-    root.style.setProperty('--glass-2', dark ? 'rgba(24,31,43,.98)' : 'rgba(255,255,255,.99)');
+    /* 关：实色不透明 + 无高光 + 无模糊 —— 与液态玻璃拉开明显差距 */
+    var solid = dark ? '#161d29' : '#f4f7fb';
+    var solid2 = dark ? '#111824' : '#fbfcfe';
+    root.style.setProperty('--glass', solid);
+    root.style.setProperty('--glass-2', solid2);
+    root.style.setProperty('--glass-fill', solid);
+    root.style.setProperty('--glass-fill-2', solid2);
     root.style.setProperty('--glass-blur', 'none');
+    root.style.setProperty('--glass-rim', 'none');
     root.style.setProperty('--glass-edge', 'none');
     root.style.setProperty('--glass-line', dark ? 'rgba(255,255,255,.10)' : 'rgba(120,140,170,.26)');
     root.style.setProperty('--field-bg', dark ? 'rgba(255,255,255,.07)' : '#fff');
     return;
   }
+  /* 开：仿苹果液态玻璃 —— 斜向镜面高光 + 半透明底 + 边缘折射亮边 + 轻微提亮 */
   var a = c.alpha / 100, a2 = Math.min(0.97, a + 0.14);
   var base = dark ? '14,19,28' : '255,255,255';
+  var sheen = dark
+    ? 'linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 44%,rgba(255,255,255,.09))'
+    : 'linear-gradient(135deg,rgba(255,255,255,.68),rgba(255,255,255,.04) 44%,rgba(255,255,255,.26))';
   root.style.setProperty('--glass', 'rgba(' + base + ',' + a.toFixed(3) + ')');
   root.style.setProperty('--glass-2', 'rgba(' + base + ',' + a2.toFixed(3) + ')');
-  root.style.setProperty('--glass-blur', 'saturate(' + c.sat + '%) blur(' + c.blur + 'px)');
-  root.style.setProperty('--glass-edge', dark ? 'inset 0 1px 0 rgba(255,255,255,.07)' : 'inset 0 1px 0 rgba(255,255,255,.75)');
-  root.style.setProperty('--glass-line', dark ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.70)');
-  root.style.setProperty('--field-bg', dark ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.58)');
+  root.style.setProperty('--glass-fill', sheen + ',rgba(' + base + ',' + a.toFixed(3) + ')');
+  root.style.setProperty('--glass-fill-2', sheen + ',rgba(' + base + ',' + a2.toFixed(3) + ')');
+  /* 模糊 + 饱和度 + 提亮：提亮让背后内容透出来，是液态玻璃通透感的关键 */
+  root.style.setProperty('--glass-blur', 'saturate(' + c.sat + '%) blur(' + c.blur + 'px) brightness(' + (dark ? '1.08' : '1.04') + ')');
+  /* 边缘折射：顶边亮线 + 两侧微光 + 底边反光 + 悬浮阴影 */
+  var rim = dark
+    ? 'inset 0 1px 0 rgba(255,255,255,.18),inset 1px 0 0 rgba(255,255,255,.07),inset 0 -1px 0 rgba(255,255,255,.05),0 18px 44px -24px rgba(0,0,0,.75)'
+    : 'inset 0 1px 0 rgba(255,255,255,.95),inset 1px 0 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,255,255,.32),0 18px 40px -24px rgba(20,35,60,.42)';
+  root.style.setProperty('--glass-rim', rim);
+  root.style.setProperty('--glass-edge', dark ? 'inset 0 1px 0 rgba(255,255,255,.10)' : 'inset 0 1px 0 rgba(255,255,255,.85)');
+  root.style.setProperty('--glass-line', dark ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.80)');
+  root.style.setProperty('--field-bg', dark ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.62)');
 }
 function glsRow(label, id, min, max, val, step, unit) {
   return '<div class="gls-row"><span>' + label + '</span>' +
@@ -748,8 +781,8 @@ function renderMetaPanel() {
     };
   });
 }
-function openMetaModal() { renderMetaPanel(); $('metaModal').classList.remove('hidden'); }
-function closeMetaModal() { $('metaModal').classList.add('hidden'); }
+function openMetaModal() { openAppearance('meta'); }
+function closeMetaModal() { closeAppearance(); }
 
 function renderGlassPanel() {
   var box = $('glassBody'); if (!box) return;
@@ -766,8 +799,8 @@ function renderGlassPanel() {
       var on = p.blur === c.blur && p.alpha === c.alpha && p.sat === c.sat;
       return '<button type="button" class="gls-chip' + (on ? ' on' : '') + '" data-glsp="' + p.k + '">' + p.name + '</button>';
     }).join('') + '</div>' +
-    '<div class="gls-tip">磨砂只作用在顶栏、输入区、面板、弹窗和下拉上；' +
-      '想让磨砂更明显，先去「聊天背景」挑一张壁纸或必应图。</div>';
+    '<div class="gls-tip">液态玻璃作用在顶栏、输入区、面板、弹窗和下拉上；' +
+      '关掉开关回到实色平面。想让磨砂更明显，先去「聊天背景」挑一张壁纸或必应图。</div>';
 
   function push() {
     var c2 = glassCfg();
@@ -795,8 +828,8 @@ function renderGlassPanel() {
     };
   });
 }
-function openGlassModal() { renderGlassPanel(); $('glassModal').classList.remove('hidden'); }
-function closeGlassModal() { $('glassModal').classList.add('hidden'); }
+function openGlassModal() { openAppearance('glass'); }
+function closeGlassModal() { closeAppearance(); }
 
 var bingCache = null;
 var wallCache = null;
@@ -975,8 +1008,8 @@ function onChatBgPicked(file) {
   fr.readAsDataURL(file);
 }
 
-function openChatBgModal() { renderChatBgPanel(); $('chatBgModal').classList.remove('hidden'); }
-function closeChatBgModal() { $('chatBgModal').classList.add('hidden'); }
+function openChatBgModal() { openAppearance('bg'); }
+function closeChatBgModal() { closeAppearance(); }
 
 /* ---------- 头像裁剪：拖动 / 双指·滚轮缩放 / 旋转 ---------- */
 var crop = { img: null, iw: 0, ih: 0, F: 300, base: 1, s: 1, tx: 0, ty: 0, rot: 0 };
@@ -1137,17 +1170,85 @@ function enterApp() {
 }
 
 /* ---------- 聊天 ---------- */
+/* 聊天滚动手感：把滚轮的逐格跳改成「目标位置 + 逐帧缓动」，接近 IM 的跟手惯性。
+   只在鼠标滚轮上接管；触摸设备保留浏览器原生惯性滚动（更跟手，不去碰）。 */
+var chatSmooth = (function () {
+  var el = null, target = 0, raf = 0;
+  var EASE = 0.24;                                  // 每帧逼近比例，越大越快
+  function list() { return el || (el = $('chatList')); }
+  function clampTop(v) {
+    var c = list(); if (!c) return 0;
+    var max = Math.max(0, c.scrollHeight - c.clientHeight);
+    return v < 0 ? 0 : (v > max ? max : v);
+  }
+  function nearBottom(threshold) {
+    var c = list(); if (!c) return true;
+    return (c.scrollHeight - c.scrollTop - c.clientHeight) <= (threshold || 80);
+  }
+  function stop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+  function tick() {
+    var c = list(); if (!c) { raf = 0; return; }
+    var diff = target - c.scrollTop;
+    if (Math.abs(diff) < 0.6) { c.scrollTop = target; raf = 0; return; }
+    c.scrollTop = c.scrollTop + diff * EASE;
+    raf = requestAnimationFrame(tick);
+  }
+  function glide(to) {                              // 平滑滚到绝对位置
+    var c = list(); if (!c) return;
+    target = clampTop(to);
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  function jump(to) {                               // 瞬时定位，不走动画
+    stop();
+    var c = list(); if (!c) return;
+    target = clampTop(to);
+    c.scrollTop = target;
+  }
+  function bind() {
+    var c = list(); if (!c || c._smoothBound) return;
+    c._smoothBound = true;
+    c.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey) return;           // 缩放交给浏览器
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      var d = e.deltaY;
+      if (e.deltaMode === 1) d *= 18;               // 行模式 → 像素
+      else if (e.deltaMode === 2) d *= c.clientHeight;
+      glide((raf ? target : c.scrollTop) + d);
+    }, { passive: false });
+    // 用户手动拖滚动条 / 触摸 / 键盘时立刻交还控制权，别和缓动抢
+    c.addEventListener('pointerdown', function () { stop(); }, { passive: true });
+    c.addEventListener('touchstart', function () { stop(); }, { passive: true });
+    c.addEventListener('scroll', function () {
+      if (!raf) target = c.scrollTop;               // 同步外部滚动，避免下次跳回旧目标
+      c.classList.add('scrolling');
+      var bar = $('chatSearchBar');
+      if (bar) bar.classList.add('scrolling');
+      clearTimeout(c._scrollIdle);
+      c._scrollIdle = setTimeout(function () {
+        c.classList.remove('scrolling');
+        if (bar) bar.classList.remove('scrolling');
+      }, 140);
+    }, { passive: true });
+  }
+  return { bind: bind, glide: glide, jump: jump, nearBottom: nearBottom, stop: stop };
+})();
+
 function loadMessages() {
+  var box = $('chatList');
+  var wasAtBottom = chatSmooth.nearBottom(80);  // 拉取前先记：用户当时是不是贴着底部
   return api('/api/messages?since=' + state.lastMsgId + '&limit=500').then(function (d) {
     var list = d.messages || [];
-    list.forEach(renderMessage);
+    var firstPaint = !box.querySelector('.msg');  // 首次加载：整屏一次到位，不逐条动画
+    list.forEach(function (m) { renderMessage(m, !firstPaint); });
     if (typeof d.total === 'number') {          // 记下服务端此刻的“条数 / 最大 id”，供对账用
       state.headTotal = d.total;
       state.headMax = d.max_id;
     }
     if (list.length) {
       state.lastMsgId = Math.max.apply(null, list.map(function (m) { return m.id; }));
-      scrollBottom();
+      if (firstPaint) chatSmooth.jump(box.scrollHeight);          // 首屏瞬时到底
+      else if (wasAtBottom) chatSmooth.glide(box.scrollHeight);   // 贴底才平滑跟随；翻历史时不打扰
     } else if (!$('chatList').children.length) {
       $('chatList').innerHTML = '<div class="empty-chat">' +
         '<svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>' +
@@ -1163,6 +1264,12 @@ function applyChatFilter() {
   var q = (state.chatQuery || '').trim().toLowerCase();
   var list = $('chatList');
   var rows = list.querySelectorAll('.msg');
+  /* 没有搜索词、也没有残留命中态时直接返回：轮询每 2.5 秒都会进来，
+     以前每次都把全部消息行写一遍 style/class，消息一多就是周期性掉帧。 */
+  if (!q && !list.querySelector('.msg.hit, .msg.hit-cur, .chat-no-match')) {
+    $('chatSearchStat').textContent = rows.length ? ('共 ' + rows.length + ' 条消息') : '';
+    return;
+  }
   var shown = 0;
   /* 记住当前定位的是哪条：轮询 / 新消息到来重跑过滤时不打断定位 */
   var prevCur = list.querySelector('.msg.hit-cur');
@@ -1224,15 +1331,15 @@ function chatNav(dir) {
   row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   $('chatNavPos').textContent = (chatHitIdx + 1) + '/' + chatHits.length;
 }
-function scrollBottom() { var c = $('chatList'); c.scrollTop = c.scrollHeight; }
+function scrollBottom() { chatSmooth.glide($('chatList').scrollHeight); }
 
-function renderMessage(m) {
+function renderMessage(m, animate) {
   var empty = $('chatList').querySelector('.empty-chat');
   if (empty) empty.remove();
   // mine 由服务端按设备 Cookie 判定：本设备靠右，同账号的其他设备靠左
   var mine = m.mine !== false;
   var wrap = document.createElement('div');
-  wrap.className = 'msg' + (mine ? ' mine' : '');
+  wrap.className = 'msg' + (mine ? ' mine' : '') + (animate ? ' msg-in' : '');
   wrap.dataset.mid = m.id;
   wrap.dataset.kind = (m.kind === 'file') ? 'file' : 'text';
   if (m.file) wrap._file = m.file;
@@ -2866,6 +2973,7 @@ function bind() {
 
   // 聊天
   $('btnSend').onclick = sendText;
+  chatSmooth.bind();
   bindMsgMenu();
   $('catMascot').onclick = function () { if (catMoved) { catMoved = false; return; } catEat(); };
   catBindDrag();
@@ -3134,32 +3242,11 @@ function bind() {
     $('ddTheme').classList.add('open');
   };
   $('themeMenu').onclick = function (e) {
-    var c = e.target.closest('button[data-act="custom"]');
-    if (c) {
+    var ap = e.target.closest('button[data-act="appearance"]');
+    if (ap) {
       e.stopPropagation();
       closeAllMenus();
-      openAccentModal();      // 「自定义」按钮：弹出选色圆盘
-      return;
-    }
-    var bg = e.target.closest('button[data-act="chatbg"]');
-    if (bg) {
-      e.stopPropagation();
-      closeAllMenus();
-      openChatBgModal();      // 「聊天背景」按钮
-      return;
-    }
-    var gl = e.target.closest('button[data-act="glass"]');
-    if (gl) {
-      e.stopPropagation();
-      closeAllMenus();
-      openGlassModal();       // 「玻璃效果」按钮
-      return;
-    }
-    var mt = e.target.closest('button[data-act="meta"]');
-    if (mt) {
-      e.stopPropagation();
-      closeAllMenus();
-      openMetaModal();        // 「时间文字」按钮
+      openAppearance(apCurrent);   // 「外观设置」：记住上次的页签
       return;
     }
     var b = e.target.closest('button[data-v]');
@@ -3169,30 +3256,26 @@ function bind() {
       closeAllMenus();
     }
   };
-  // 自定义主题色弹窗
-  $('accentClose').onclick = closeAccentModal;
-  $('accentDone').onclick = closeAccentModal;
-  $('accentModal').onclick = function (e) { if (e.target === this) closeAccentModal(); };
-  // 聊天背景弹窗
-  $('chatBgClose').onclick = closeChatBgModal;
-  $('chatBgModal').onclick = function (e) { if (e.target === this) closeChatBgModal(); };
+  // 外观设置统一面板
+  $('appearanceClose').onclick = closeAppearance;
+  $('appearanceDone').onclick = closeAppearance;
+  $('appearanceModal').onclick = function (e) { if (e.target === this) closeAppearance(); };
+  $('appearanceTabs').onclick = function (e) {
+    var b = e.target.closest('button[data-ap]');
+    if (b) openAppearance(b.getAttribute('data-ap'));
+  };
+  $('appearanceReset').onclick = function () {
+    if (apCurrent === 'accent') { applyAccent('', true); updateAccentWheelUI(); }
+    else if (apCurrent === 'bg') { saveChatBg({ preset: '' }); }
+    else if (apCurrent === 'glass') {
+      try { localStorage.removeItem('lt_glass'); } catch (e) {}
+      applyGlass(GLASS_DEF); renderGlassPanel();
+    } else if (apCurrent === 'meta') {
+      try { localStorage.removeItem('lt_meta'); } catch (e) {}
+      applyMeta(META_DEF); renderMetaPanel();
+    }
+  };
   $('chatBgInput').onchange = function () { onChatBgPicked(this.files[0]); this.value = ''; };
-  // 玻璃效果弹窗
-  $('glassClose').onclick = closeGlassModal;
-  $('glassDone').onclick = closeGlassModal;
-  $('glassReset').onclick = function () {
-    try { localStorage.removeItem('lt_glass'); } catch (e) {}
-    applyGlass(GLASS_DEF); renderGlassPanel();
-  };
-  $('glassModal').onclick = function (e) { if (e.target === this) closeGlassModal(); };
-  // 时间文字弹窗
-  $('metaClose').onclick = closeMetaModal;
-  $('metaDone').onclick = closeMetaModal;
-  $('metaReset').onclick = function () {
-    try { localStorage.removeItem('lt_meta'); } catch (e) {}
-    applyMeta(META_DEF); renderMetaPanel();
-  };
-  $('metaModal').onclick = function (e) { if (e.target === this) closeMetaModal(); };
   // 头像上传
   $('avatarInput').onchange = function () { onAvatarPicked(this.files[0]); this.value = ''; };
   // 消息右键 / 长按菜单

@@ -23,8 +23,8 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件传输助手</title>
-<link rel="stylesheet" href="style.css?v=1.0.64">
-<link rel="icon" href="icon.png?v=1.0.64" type="image/png">
+<link rel="stylesheet" href="style.css?v=1.0.63">
+<link rel="icon" href="icon.png?v=1.0.63" type="image/png">
 </head>
 <body>
 <!-- 全屏背景层：壁纸铺在顶栏 / 输入框 / 聊天区底下，玻璃才有东西可磨 -->
@@ -34,7 +34,7 @@
 <div id="authScreen" class="auth-wrap">
   <div class="auth-card">
     <div class="auth-logo">
-      <img src="icon.png?v=1.0.64" alt="" width="56" height="56">
+      <img src="icon.png?v=1.0.63" alt="" width="56" height="56">
     </div>
     <h1 id="authTitle">文件传输助手</h1>
     <p class="auth-sub" id="authSub">登录你的账号，收发只属于你的文件</p>
@@ -87,7 +87,7 @@
     </div>
     <div class="brand">
       <span class="brand-ico">
-        <img src="icon.png?v=1.0.64" alt="" width="32" height="32">
+        <img src="icon.png?v=1.0.63" alt="" width="32" height="32">
       </span>
       <span class="brand-name">文件传输助手</span>
     </div>
@@ -468,61 +468,32 @@
   </div>
 </div>
 
-<!-- 自定义主题色 -->
-<div id="accentModal" class="modal hidden">
-  <div class="modal-card">
+<!-- 外观设置：主题色 / 聊天背景 / 玻璃效果 / 时间文字，合为一个面板 -->
+<div id="appearanceModal" class="modal hidden">
+  <div class="modal-card app-wrap">
     <div class="modal-head">
-      <h3>自定义主题色</h3>
-      <button class="modal-x" id="accentClose" type="button" title="关闭">×</button>
+      <h3>外观设置</h3>
+      <button class="modal-x" id="appearanceClose" type="button" title="关闭">×</button>
     </div>
-    <div class="modal-body" id="accentBody"></div>
+    <div class="ap-tabs" id="appearanceTabs">
+      <button type="button" data-ap="accent" class="on">主题色</button>
+      <button type="button" data-ap="bg">聊天背景</button>
+      <button type="button" data-ap="glass">玻璃效果</button>
+      <button type="button" data-ap="meta">时间文字</button>
+    </div>
+    <div class="ap-stage">
+      <div class="ap-pane" data-pane="accent"><div class="modal-body" id="accentBody"></div></div>
+      <div class="ap-pane hidden" data-pane="bg"><div class="modal-body" id="chatBgBody"></div></div>
+      <div class="ap-pane hidden" data-pane="glass"><div class="modal-body" id="glassBody"></div></div>
+      <div class="ap-pane hidden" data-pane="meta"><div class="modal-body" id="metaBody"></div></div>
+    </div>
     <div class="modal-foot">
-      <button class="btn btn-primary" id="accentDone" type="button">完成</button>
+      <button class="btn" id="appearanceReset" type="button">恢复默认</button>
+      <button class="btn btn-primary" id="appearanceDone" type="button">完成</button>
     </div>
-  </div>
-</div>
-
-<!-- 聊天背景 -->
-<div id="chatBgModal" class="modal hidden">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3>聊天背景</h3>
-      <button class="modal-x" id="chatBgClose" type="button" title="关闭">×</button>
-    </div>
-    <div class="modal-body" id="chatBgBody"></div>
   </div>
 </div>
 <input type="file" id="chatBgInput" accept="image/*" hidden>
-
-<!-- 时间文字样式 -->
-<div id="metaModal" class="modal hidden">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3>时间文字</h3>
-      <button class="modal-x" id="metaClose" type="button" title="关闭">×</button>
-    </div>
-    <div class="modal-body" id="metaBody"></div>
-    <div class="modal-foot">
-      <button class="btn" id="metaReset" type="button">恢复默认</button>
-      <button class="btn btn-primary" id="metaDone" type="button">完成</button>
-    </div>
-  </div>
-</div>
-
-<!-- 玻璃效果 -->
-<div id="glassModal" class="modal hidden">
-  <div class="modal-card">
-    <div class="modal-head">
-      <h3>玻璃效果</h3>
-      <button class="modal-x" id="glassClose" type="button" title="关闭">×</button>
-    </div>
-    <div class="modal-body" id="glassBody"></div>
-    <div class="modal-foot">
-      <button class="btn" id="glassReset" type="button">恢复默认</button>
-      <button class="btn btn-primary" id="glassDone" type="button">完成</button>
-    </div>
-  </div>
-</div>
 
 
 <!-- 头像裁剪：拖动移动 / 双指·滚轮缩放 / 可旋转 -->
@@ -548,7 +519,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=1.0.64"></script>
+<script src="app.js?v=1.0.63"></script>
 </body>
 </html>
 

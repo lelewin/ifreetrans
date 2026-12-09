@@ -34,6 +34,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -42,7 +43,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.64"
+VERSION = "1.0.65"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
@@ -95,6 +96,10 @@ DEFAULT_SETTINGS = {
     # GitHub 下载加速前缀（国内直连慢时用 gh-proxy 这类反代）；一行一个，留空＝直连
     "update_mirrors": "https://gh-proxy.com/",
 }
+
+# 静态资源进程内缓存：{文件名: (mtime_ns, size, bytes)}
+# 只在文件未变时复用，改文件（热部署）后自动重读，兼顾省读盘与热更新
+_STATIC_CACHE = {}
 
 _lock = threading.RLock()
 _local = threading.local()
@@ -1349,6 +1354,25 @@ def update_install():
 # --------------------------------------------------------------------------- #
 # HTTP 服务
 # --------------------------------------------------------------------------- #
+def _guard(fn):
+    """do_GET/do_POST 顶层兜底：任何未预期异常都回 500 JSON 并写日志，
+    而不是让 socketserver 打完 traceback 直接断连（客户端表现为页面打不开）。"""
+    def wrap(self, *a):
+        try:
+            return fn(self, *a)
+        except (BrokenPipeError, ConnectionResetError):
+            raise                       # 客户端主动断开，无需也不应再回包
+        except Exception:
+            log("请求处理异常（%s %s）：%s" % (fn.__name__, getattr(self, "path", "?"),
+                                              traceback.format_exc()), "error")
+            try:
+                self.close_connection = True
+                self.send_error_json(500, "服务器内部错误，请稍后重试")
+            except Exception:
+                pass                    # 响应可能已写出半截，此时只能断开
+    return wrap
+
+
 class ConnLimitMixin:
     """复用 freebox 的连接上限：防止大文件把线程打满。"""
 
@@ -1430,15 +1454,23 @@ class Handler(BaseHTTPRequestHandler):
             return False
         name, ctype = item
         fp = os.path.join(WEB_DIR, name)
-        if not os.path.isfile(fp):
+        try:
+            st = os.stat(fp)
+        except OSError:
             self.send_error_json(404, "网页文件缺失")
             return True
-        try:
-            with open(fp, "rb") as fh:
-                body = fh.read()
-        except OSError:
-            self.send_error_json(500, "网页文件读取失败")
-            return True
+        key = (st.st_mtime_ns, st.st_size)
+        hit = _STATIC_CACHE.get(name)
+        if hit and hit[0] == key:
+            body = hit[1]
+        else:
+            try:
+                with open(fp, "rb") as fh:
+                    body = fh.read()
+            except OSError:
+                self.send_error_json(500, "网页文件读取失败")
+                return True
+            _STATIC_CACHE[name] = (key, body)
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -1448,6 +1480,33 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             pass
+        return True
+
+    def send_file_stream(self, fp, ctype, cache_control, disposition=None):
+        """流式发送本地文件：按 CHUNK 分片，不把整张图读进内存。
+        返回 False 表示文件不可读（调用方据此回 404），此时未发送任何响应。"""
+        try:
+            fh = open(fp, "rb")            # 先打开再取大小：失败时还没发响应头，可干净回 404
+        except OSError:
+            return False
+        with fh:
+            size = os.fstat(fh.fileno()).st_size   # 大小与后续读取用同一个 fd，不会写超 Content-Length
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(size))
+            self.send_header("Cache-Control", cache_control)
+            if disposition:
+                self.send_header("Content-Disposition", disposition)
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            try:
+                while True:
+                    chunk = fh.read(CHUNK)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass                        # 客户端中途断开，属正常
         return True
 
     def read_json(self, limit=2 * 1024 * 1024):
@@ -1545,15 +1604,8 @@ class Handler(BaseHTTPRequestHandler):
             fp = thumb_path(fid)
             if not os.path.isfile(fp):
                 return self.send_error_json(404, "没有小图")
-            data = open(fp, "rb").read()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "private, max-age=600")
-            self.send_header("Content-Disposition", "inline; filename=\"thumb.jpg\"")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.end_headers()
-            self.wfile.write(data)
+            self.send_file_stream(fp, "image/jpeg", "private, max-age=600",
+                                  'inline; filename="thumb.jpg"')
             return
 
         # 关于 / 在线更新
@@ -1574,17 +1626,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(404, "未设置头像")
             fpath = os.path.join(avatar_dir(), name)
             ext = name.rsplit(".", 1)[-1].lower()
-            try:
-                with open(fpath, "rb") as fh:
-                    data = fh.read()
-            except OSError:
+            if not self.send_file_stream(fpath, AVATAR_MIME.get(ext, "image/png"), "no-cache"):
                 return self.send_error_json(404, "头像文件缺失")
-            self.send_response(200)
-            self.send_header("Content-Type", AVATAR_MIME.get(ext, "image/png"))
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-cache")
-            self.end_headers()
-            self.wfile.write(data)
             return
 
         # 读取聊天背景图片（登录后可看；老地址，等价于用 wallpaper 接口）
@@ -1598,17 +1641,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(404, "未设置聊天背景")
             fpath = os.path.join(wall_dir(), name)
             ext = name.rsplit(".", 1)[-1].lower()
-            try:
-                with open(fpath, "rb") as fh:
-                    data = fh.read()
-            except OSError:
+            if not self.send_file_stream(fpath, WALL_MIME.get(ext, "image/jpeg"), "no-cache"):
                 return self.send_error_json(404, "背景图片缺失")
-            self.send_response(200)
-            self.send_header("Content-Type", WALL_MIME.get(ext, "image/jpeg"))
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "no-cache")
-            self.end_headers()
-            self.wfile.write(data)
             return
 
         # 壁纸库图片（自己上传的只有本人能取；必应图登录后都能取）
@@ -1621,17 +1655,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(403, "无权访问这张壁纸")
             fpath = os.path.join(wall_dir(), name)
             ext = name.rsplit(".", 1)[-1].lower()
-            try:
-                with open(fpath, "rb") as fh:
-                    data = fh.read()
-            except OSError:
+            if not self.send_file_stream(fpath, WALL_MIME.get(ext, "image/jpeg"), "public, max-age=86400"):
                 return self.send_error_json(404, "壁纸不存在")
-            self.send_response(200)
-            self.send_header("Content-Type", WALL_MIME.get(ext, "image/jpeg"))
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "public, max-age=86400")
-            self.end_headers()
-            self.wfile.write(data)
             return
 
         # 壁纸库列表：必应图全站可见，自己上传的只列自己的
@@ -1647,7 +1672,10 @@ class Handler(BaseHTTPRequestHandler):
                 own = wall_owner(fn)
                 if own and own != u["id"]:
                     continue
-                stt = os.stat(os.path.join(wall_dir(), fn))
+                try:
+                    stt = os.stat(os.path.join(wall_dir(), fn))
+                except OSError:
+                    continue            # 列目录和取大小之间文件被删（另一设备删壁纸）是正常竞态
                 items.append({"name": fn, "kind": wall_kind(fn), "owner": own,
                               "size": stt.st_size, "ts": int(stt.st_mtime),
                               "url": "/api/wallpaper/" + fn})
@@ -1683,17 +1711,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     log("必应壁纸下载失败（%s）：%s" % (date, e), "warn")
                     return self.send_error_json(502, "壁纸下载失败")
-            try:
-                with open(bing_path(date), "rb") as fh:
-                    data = fh.read()
-            except OSError:
+            if not self.send_file_stream(bing_path(date), "image/jpeg", "public, max-age=604800"):
                 return self.send_error_json(404, "壁纸文件缺失")
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Cache-Control", "public, max-age=604800")
-            self.end_headers()
-            self.wfile.write(data)
             return
 
         if path == "/api/messages":
@@ -2017,7 +2036,9 @@ class Handler(BaseHTTPRequestHandler):
 
         # 更换我的头像（JSON：data 为 dataURL，png/jpg/webp/gif，≤2MB）
         if path == "/api/me/avatar":
-            body = self.read_json()
+            # base64 会把 2MB 图片膨胀到约 2.7MB，这里放宽请求体上限，
+            # 真正的体积校验仍由下面 b64decode 后的 AVATAR_MAX_BYTES 把关
+            body = self.read_json(3 * 1024 * 1024)
             data = str(body.get("data") or "")
             m = re.match(r"^data:image/(png|jpeg|webp|gif);base64,(.+)$", data, re.S)
             if not m:
@@ -2053,7 +2074,9 @@ class Handler(BaseHTTPRequestHandler):
         #   {bing:'20261207'} 取必应某天（会下载进壁纸库）
         #   {preset:'gray'|'paper'|'green'|''} 纯色 / 默认
         if path == "/api/me/chatbg":
-            body = self.read_json()
+            # 壁纸 6MB 经 base64 膨胀到约 8MB，放宽请求体上限；
+            # 真实体积仍由下面 b64decode 后的 WALL_MAX_BYTES 把关
+            body = self.read_json(9 * 1024 * 1024)
             data = str(body.get("data") or "")
             preset = str(body.get("preset") or "")
             bing = str(body.get("bing") or "")
@@ -2442,6 +2465,12 @@ class Handler(BaseHTTPRequestHandler):
                 ex("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),))
             return self.send_json({"ok": True}, 200, {"Set-Cookie": clear_cookie_header()})
         return self.send_error_json(404, "接口不存在")
+
+    # 顶层兜底必须最后挂载（此时 do_* 已定义完毕）
+    do_GET = _guard(do_GET)
+    do_POST = _guard(do_POST)
+    do_PUT = _guard(do_PUT)
+    do_DELETE = _guard(do_DELETE)
 
 
 def main():
