@@ -43,7 +43,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 APP_NAME = "LanTransfer"
-VERSION = "1.0.69"
+VERSION = "1.0.70"
 UA = "%s/%s" % (APP_NAME, VERSION)
 
 MAX_CONN = 24                  # 并发连接上限（每线程一个 sqlite 连接）
@@ -337,6 +337,34 @@ def init_db():
         first_admin = q1("SELECT id FROM users WHERE is_admin=1 ORDER BY id LIMIT 1")
         if first_admin:
             ex("UPDATE users SET is_owner=1 WHERE id=?", (first_admin["id"],))
+    # 2026-12-10：只剩 1 位第一管理员 + 若干普通用户，历史「普通管理员」一律降为普通用户
+    ex("UPDATE users SET is_admin=0 WHERE is_admin=1 AND is_owner=0")
+    # 每用户独立的清理偏好表（定期清理像"清手机缓存"：人人可改，只作用于自己的文件）
+    ex("CREATE TABLE IF NOT EXISTS user_prefs ("
+       "username TEXT PRIMARY KEY,"
+       "cleanup_days INTEGER NOT NULL DEFAULT 0,"
+       "cleanup_max_mb INTEGER NOT NULL DEFAULT 0,"
+       "cleanup_interval_hours INTEGER NOT NULL DEFAULT 24,"
+       "max_upload_mb INTEGER NOT NULL DEFAULT 0,"
+       "thumb_keep INTEGER NOT NULL DEFAULT 1,"
+       "last_cleanup_at INTEGER NOT NULL DEFAULT 0,"
+       "session_hours INTEGER NOT NULL DEFAULT 0,"
+       "lan_guard INTEGER NOT NULL DEFAULT -1)")
+    # 存量迁移：按老的全局清理设置为每个用户初始化一份偏好
+    if q1("SELECT count(*) n FROM user_prefs")["n"] == 0 and to_int(q1("SELECT count(*) n FROM users")["n"], 0) > 0:
+        cfg0 = settings()
+        ex("INSERT INTO user_prefs(username,cleanup_days,cleanup_max_mb,cleanup_interval_hours,"
+           "max_upload_mb,thumb_keep) SELECT username,?,?,?,?,? FROM users",
+           (to_int(cfg0.get("cleanup_days"), 0), to_int(cfg0.get("cleanup_max_mb"), 0),
+            max(1, to_int(cfg0.get("cleanup_interval_hours"), 24)),
+            to_int(cfg0.get("max_upload_mb"), 500),
+            1 if to_int(cfg0.get("thumb_keep"), 1) == 1 else 0))
+    # 老库升级：user_prefs 补「访问与安全」两列（0 / -1 = 跟随全局默认）
+    pcols = [r["name"] for r in q("PRAGMA table_info(user_prefs)")]
+    if "session_hours" not in pcols:
+        ex("ALTER TABLE user_prefs ADD COLUMN session_hours INTEGER NOT NULL DEFAULT 0")
+    if "lan_guard" not in pcols:
+        ex("ALTER TABLE user_prefs ADD COLUMN lan_guard INTEGER NOT NULL DEFAULT -1")
     # 老库升级：messages 补文件快照列。
     # 文件库删文件 / 定时清理只清文件，聊天记录留着，靠这三列还能显示“是哪个文件被清理了”
     mcols = [r["name"] for r in q("PRAGMA table_info(messages)")]
@@ -682,7 +710,9 @@ def new_session(user_id, remember, cfg=None):
     token = secrets.token_urlsafe(32)
     th = hashlib.sha256(token.encode()).hexdigest()
     if remember:
-        hours = to_int(cfg.get("session_hours"), 0)
+        # 有效期按账号各算（各人在「访问与安全」里自己选的档位）
+        urow = q1("SELECT username FROM users WHERE id=?", (to_int(user_id, 0),))
+        hours = pref_session_hours(urow["username"]) if urow else to_int(cfg.get("session_hours"), 0)
         expires = now_ts() + (hours * 3600 if hours > 0 else 10 * 365 * 86400)
     else:
         hours = to_int(cfg.get("temp_session_hours"), 12) or 12
@@ -712,10 +742,10 @@ def cookie_token(headers):
         return m.group(1)
 
 
-def cookie_header(token, remember, cfg=None):
+def cookie_header(token, remember, cfg=None, username=None):
     cfg = cfg or settings()
     if remember:
-        hours = to_int(cfg.get("session_hours"), 0)
+        hours = pref_session_hours(username) if username else to_int(cfg.get("session_hours"), 0)
         age = hours * 3600 if hours > 0 else (10 * 365 * 86400)
         return "%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax" % (COOKIE, urllib.parse.quote(token), age)
     # 不记住：会话 Cookie，关浏览器即失效
@@ -793,6 +823,46 @@ def thumb_dir():
     return d
 
 
+PREF_KEYS = ("cleanup_days", "cleanup_max_mb", "cleanup_interval_hours",
+             "max_upload_mb", "thumb_keep")
+
+
+def user_prefs_row(username):
+    """读某用户的清理偏好；没有则按默认值补建一行。"""
+    r = q1("SELECT * FROM user_prefs WHERE username=?", (username,))
+    if not r:
+        ex("INSERT OR IGNORE INTO user_prefs(username) VALUES(?)", (username,))
+        r = q1("SELECT * FROM user_prefs WHERE username=?", (username,))
+    return r
+
+
+def pref_session_hours(username):
+    """记住密码有效期：读用户自己的档位，0 = 跟随全局默认（新建账号继承）。"""
+    try:
+        v = to_int(user_prefs_row(username)["session_hours"], 0)
+    except (KeyError, IndexError, TypeError):
+        v = 0
+    if v in (5, 24, 72, 168):
+        return v
+    return to_int(settings().get("session_hours"), 24) or 24
+
+
+def pref_lan_guard(username):
+    """公网访问安全提醒：-1 = 跟随全局，0/1 = 用户自己选。"""
+    try:
+        v = to_int(user_prefs_row(username)["lan_guard"], -1)
+    except (KeyError, IndexError, TypeError):
+        v = -1
+    if v < 0:
+        return to_int(settings().get("lan_guard"), 1) == 1
+    return v == 1
+
+
+def thumb_on_for(owner_name):
+    """模糊小图开关按文件属主的偏好来。"""
+    return to_int(user_prefs_row(owner_name)["thumb_keep"], 1) == 1
+
+
 def thumb_path(fid):
     return os.path.join(thumb_dir(), "%d.jpg" % to_int(fid, 0))
 
@@ -801,9 +871,11 @@ def thumb_on():
     return to_int(settings().get("thumb_keep"), 1) == 1
 
 
-def make_thumb(src, fid):
-    """把原图降级成一张模糊小图，成功返回 True。"""
-    if not FFMPEG or not thumb_on() or not os.path.isfile(src):
+def make_thumb(src, fid, owner_name=None):
+    """把原图降级成一张模糊小图，成功返回 True。小图开关按属主偏好。"""
+    if owner_name is not None and not thumb_on_for(owner_name):
+        return False
+    if not FFMPEG or not os.path.isfile(src):
         return False
     try:
         if os.path.getsize(src) > THUMB_LIMIT_MB * 1024 * 1024:
@@ -834,6 +906,26 @@ def drop_thumb(fid):
             os.remove(p)
     except OSError:
         pass
+
+
+def wipe_thumbs_for(username):
+    """只删某用户文件对应的模糊小图（该用户关掉「保留模糊小图」时用）。"""
+    d = os.path.join(DATA_DIR, "thumbs")
+    if not os.path.isdir(d):
+        return 0
+    ids = set(str(r["id"]) for r in q(
+        "SELECT f.id id FROM files f JOIN users us ON us.id=f.user_id WHERE us.username=?",
+        (username,)))
+    n = 0
+    for name in os.listdir(d):
+        fid = name.rsplit(".", 1)[0]
+        if fid in ids:
+            try:
+                os.remove(os.path.join(d, name))
+                n += 1
+            except OSError:
+                pass
+    return n
 
 
 def wipe_thumbs():
@@ -889,7 +981,7 @@ def delete_file_ids(ids, keep_messages=False):
         is_img = (row["mime"] or "").startswith("image/")
         # 删原图之前先降级出一张小图：聊天里那条还能看到“是张什么图”
         if is_img and keep_messages and not os.path.isfile(thumb_path(fid)):
-            make_thumb(path, fid)
+            make_thumb(path, fid, row["owner_name"])
         if under_root(path, cfg) and os.path.isfile(path):
             try:
                 os.remove(path)
@@ -908,22 +1000,25 @@ def delete_file_ids(ids, keep_messages=False):
 
 
 def do_cleanup(days=None, max_mb=None, only_username=None):
-    """清理旧文件。作用域按账号隔离：每个用户只清自己的文件，互不波及。
+    """清理旧文件。作用域与规则都按账号独立：每个用户只清自己的文件。
 
-    only_username 指定时（立即清理）只清该用户自己的；
-    不指定时（定时任务）对所有用户逐个套用同一套规则——天数看各人文件年龄，
-    容量上限按各人目录总量算，从老到新删到达标为止。
+    only_username 指定时（立即清理）只清该用户自己的，参数取该用户自己的偏好；
+    不指定时（定时任务）对所有用户逐个套用各自的规则——天数看各人文件年龄，
+    容量上限按各人目录总量算，从老到新删到达标为止。谁清理谁的时间戳自己记。
     """
-    cfg = settings()
-    days = to_int(cfg.get("cleanup_days"), 0) if days is None else to_int(days, 0)
-    max_mb = to_int(cfg.get("cleanup_max_mb"), 0) if max_mb is None else to_int(max_mb, 0)
     kill = set()
     now = now_ts()
+    # 显式传参（立即清理临时覆盖）优先，否则各用户用自己的偏好；
+    # 注意 days/max_mb 在循环内会被重新赋值，必须先把"是否显式传入"存下来
+    days_arg, max_mb_arg = days, max_mb
     if only_username:
         scopes = [only_username]
     else:
         scopes = [r["username"] for r in q("SELECT username FROM users")]
     for uname in scopes:
+        p = user_prefs_row(uname)
+        days = to_int(p["cleanup_days"], 0) if days_arg is None else to_int(days_arg, 0)
+        max_mb = to_int(p["cleanup_max_mb"], 0) if max_mb_arg is None else to_int(max_mb_arg, 0)
         rows = q("SELECT id,size,created_at FROM files WHERE owner_name=? ORDER BY created_at ASC, id ASC", (uname,))
         if days > 0:
             edge = now - days * 86400
@@ -940,6 +1035,8 @@ def do_cleanup(days=None, max_mb=None, only_username=None):
                         break
                     kill.add(r["id"])
                     need -= (r["size"] or 0)
+        # 每个用户记自己的清理时间（供各自的检查间隔判断）
+        ex("UPDATE user_prefs SET last_cleanup_at=? WHERE username=?", (now, uname))
     # 定时清理只清文件，聊天记录留着（显示成「已清理」），别把历史对话一起抹掉
     n = delete_file_ids(sorted(kill), keep_messages=True) if kill else 0
     # 顺手清掉过期会话
@@ -951,13 +1048,19 @@ def do_cleanup(days=None, max_mb=None, only_username=None):
 
 def cleanup_loop():
     while not _STOP.wait(60):
-        cfg = settings()
-        iv = max(1, to_int(cfg.get("cleanup_interval_hours"), 24)) * 3600
-        if time.time() - _CLEAN_AT[0] < iv:
-            continue
-        _CLEAN_AT[0] = time.time()
         try:
-            do_cleanup()
+            now = time.time()
+            # 每个用户按自己的检查间隔触发；全部用户都未到期则跳过
+            due = False
+            for r in q("SELECT username, cleanup_interval_hours, last_cleanup_at FROM user_prefs"):
+                iv = max(1, to_int(r["cleanup_interval_hours"], 24)) * 3600
+                if now - to_int(r["last_cleanup_at"], 0) >= iv:
+                    due = True
+                    break
+            if not due and now - _CLEAN_AT[0] < 6 * 3600:
+                continue
+            _CLEAN_AT[0] = now
+            do_cleanup()              # 内部按各人偏好与间隔逐用户执行
             cleanup_thumbs()
             ex("DELETE FROM sessions WHERE expires_at<?", (now_ts(),))
         except Exception as e:
@@ -1639,7 +1742,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ok": True,
                 "version": VERSION,
                 "need_setup": q1("SELECT 1 FROM users LIMIT 1") is None,
-                "lan_guard": cfg.get("lan_guard") != "0",
+                "lan_guard": (pref_lan_guard(u["username"]) if u else (cfg.get("lan_guard") != "0")),
                 "remote": not self.client_is_lan(),
                 "https": self.client_is_https(),
                 "session_hours": to_int(cfg.get("session_hours"), 0),
@@ -1654,6 +1757,18 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/me":
             return self.send_json({"ok": True, "user": user_payload(u)})
+
+        if path == "/api/me/prefs":
+            p = user_prefs_row(u["username"])
+            return self.send_json({"ok": True, "prefs": {
+                "cleanup_days": to_int(p["cleanup_days"], 0),
+                "cleanup_max_mb": to_int(p["cleanup_max_mb"], 0),
+                "cleanup_interval_hours": max(1, to_int(p["cleanup_interval_hours"], 24)),
+                "max_upload_mb": to_int(p["max_upload_mb"], 500),
+                "thumb_keep": to_int(p["thumb_keep"], 1) == 1,
+                "session_hours": pref_session_hours(u["username"]),
+                "lan_guard": pref_lan_guard(u["username"]),
+            }})
 
         # 我自己的空间占用（所有账号可见）：已用 / 配额上限 / 剩余 / 磁盘剩余
         if path == "/api/quota":
@@ -1686,6 +1801,9 @@ class Handler(BaseHTTPRequestHandler):
 
         # 关于 / 在线更新
         if path == "/api/update/check":
+            # 检查更新仅管理员；普通用户只需版本号与项目地址（走 /api/update/status）
+            if not to_int(u["is_admin"], 0):
+                return self.send_error_json(403, "仅管理员可检查更新")
             force = (self.query().get("force") or [""])[0] == "1"
             return self.send_json({"ok": True, **update_check(force)})
         if path == "/api/update/status":
@@ -1893,8 +2011,8 @@ class Handler(BaseHTTPRequestHandler):
                                    "total": sum(x["size"] for x in out)})
 
         if path == "/api/settings":
-            if not u["is_admin"]:
-                return self.send_error_json(403, "仅管理员可操作")
+            # GET 放开给所有登录用户（只读）：普通用户的设置面板也要渲染这些值；
+            # POST 保存仍在下方，仅管理员可改全局规则
             cfg = settings()
             return self.send_json({"ok": True, "settings": cfg})
 
@@ -1946,24 +2064,32 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/storage/info":
-            if not u["is_admin"]:
-                return self.send_error_json(403, "仅管理员可操作")
+            # 占用统计已挪到「偏好设置」，所有登录用户可用：
+            # 管理员看全盘目录与全站用量；普通用户只看自己名下文件数量/体积，不下发服务端路径
             cfg = settings()
             root = os.path.abspath(cfg["storage_root"])
-            used = 0
-            for dirpath, _dirs, files in os.walk(root):
-                for name in files:
-                    try:
-                        used += os.path.getsize(os.path.join(dirpath, name))
-                    except OSError:
-                        pass
+            admin = bool(to_int(u["is_admin"], 0))
+            if admin:
+                used = 0
+                for dirpath, _dirs, files in os.walk(root):
+                    for name in files:
+                        try:
+                            used += os.path.getsize(os.path.join(dirpath, name))
+                        except OSError:
+                            pass
+                count = to_int(q1("SELECT count(*) n FROM files")["n"], 0)
+            else:
+                used = to_int(q1("SELECT COALESCE(sum(size),0) n FROM files WHERE user_id=?",
+                                 (u["id"],))["n"], 0)
+                count = to_int(q1("SELECT count(*) n FROM files WHERE user_id=?",
+                                  (u["id"],))["n"], 0)
             try:
                 du = shutil.disk_usage(root)
                 disk_total, disk_free, disk_used = du.total, du.free, du.used
             except Exception:
                 disk_total = disk_free = disk_used = 0
-            count = to_int(q1("SELECT count(*) n FROM files")["n"], 0)
-            return self.send_json({"ok": True, "root": root, "used_bytes": used,
+            return self.send_json({"ok": True, "root": root if admin else "",
+                                   "used_bytes": used,
                                    "disk_total": disk_total, "disk_free": disk_free,
                                    "disk_used": disk_used, "file_count": count})
 
@@ -2078,7 +2204,7 @@ class Handler(BaseHTTPRequestHandler):
             login_ok(ip)
             token, _ = new_session(u["id"], remember)
             return self.send_json({"ok": True, "user": user_payload(u)},
-                200, {"Set-Cookie": cookie_header(token, remember)})
+                200, {"Set-Cookie": cookie_header(token, remember, username=u["username"])})
 
         if path == "/api/logout":
             token = cookie_token(self.headers)
@@ -2240,6 +2366,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # 在线更新：后台下载 + 校验 + 覆盖层安装，完成后自动 execv 重启
         if path == "/api/update/apply":
+            # 在线更新仅管理员（会替换程序文件并重启服务）
             if not to_int(u["is_admin"], 0):
                 return self.send_error_json(403, "仅管理员可升级")
             if _update_progress["phase"] in ("checking", "downloading", "installing"):
@@ -2249,6 +2376,53 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True, "started": True})
 
         # 改自己的密码
+        # ---------- 我自己的清理偏好（定期清理像清手机缓存：人人可改，只作用于自己） ----------
+        if path == "/api/me/prefs":
+            p = user_prefs_row(u["username"])
+            body = self.read_json()
+            vals = {}
+            for key in ("cleanup_days", "cleanup_max_mb", "cleanup_interval_hours", "max_upload_mb"):
+                if key in body:
+                    v = to_int(body[key], -1)
+                    if v < 0:
+                        return self.send_error_json(400, "%s 必须是非负整数" % key)
+                    if key == "cleanup_interval_hours" and v < 1:
+                        v = 1
+                    vals[key] = v
+            # 值没变就不写库：前端「改完即存」重复提交同一项，或有人反复刷这个接口，
+            # 都不会产生任何磁盘写入
+            cur = {
+                "cleanup_days": to_int(p["cleanup_days"], 0),
+                "cleanup_max_mb": to_int(p["cleanup_max_mb"], 0),
+                "cleanup_interval_hours": max(1, to_int(p["cleanup_interval_hours"], 24)),
+                "max_upload_mb": to_int(p["max_upload_mb"], 500),
+            }
+            newv = dict(cur)
+            newv.update({k: vals[k] for k in vals})
+            if newv != cur:
+                ex("UPDATE user_prefs SET cleanup_days=?, cleanup_max_mb=?, "
+                   "cleanup_interval_hours=?, max_upload_mb=? WHERE username=?",
+                   (newv["cleanup_days"], newv["cleanup_max_mb"],
+                    newv["cleanup_interval_hours"], newv["max_upload_mb"], u["username"]))
+            if "session_hours" in body:
+                sh = to_int(body["session_hours"], -1)
+                if sh not in (5, 24, 72, 168):
+                    return self.send_error_json(
+                        400, "记住密码有效期只能是 5 小时 / 24 小时 / 3 天 / 7 天")
+                if sh != to_int(p["session_hours"], -1):
+                    ex("UPDATE user_prefs SET session_hours=? WHERE username=?", (sh, u["username"]))
+            if "lan_guard" in body:
+                lg = 1 if body["lan_guard"] else 0
+                if lg != to_int(p["lan_guard"], 0):
+                    ex("UPDATE user_prefs SET lan_guard=? WHERE username=?", (lg, u["username"]))
+            if "thumb_keep" in body:
+                tk = 1 if body["thumb_keep"] else 0
+                if tk != to_int(p["thumb_keep"], 1):
+                    ex("UPDATE user_prefs SET thumb_keep=? WHERE username=?", (tk, u["username"]))
+                if not tk:
+                    wipe_thumbs_for(u["username"])   # 关掉就把自己文件已存的小图清掉
+            return self.send_json({"ok": True})
+
         if path == "/api/me/password":
             body = self.read_json()
             old = str(body.get("old") or "")
@@ -2321,19 +2495,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error_json(403, "「%s」为保留用户名，仅第一管理员本人可用" % RESERVED_NAME)
             if q1("SELECT 1 FROM users WHERE username=?", (username,)):
                 return self.send_error_json(409, "用户名已存在")
-            want_admin = bool(body.get("is_admin"))
-            if want_admin and not is_owner_user(u):
-                return self.send_error_json(403, "仅第一管理员可创建管理员")
-            if want_admin and not verify_password(str(body.get("confirm") or ""), u["salt"], u["pass_hash"]):
-                return self.send_error_json(403, "密码确认失败，需输入你的登录密码")
+            # 2026-12-10：只有一位管理员，新建账号一律是普通用户
+            if bool(body.get("is_admin")):
+                return self.send_error_json(400, "系统只有一位管理员，新建账号只能是普通用户")
             quota_mb = body.get("quota_mb")
             if quota_mb is None or str(quota_mb).strip() == "":
-                quota_mb = 500 * 1024 if want_admin else 150 * 1024   # 默认：管理员 500G / 普通用户 150G
+                quota_mb = 150 * 1024      # 默认 150G
             quota_mb = max(0, to_int(quota_mb, 0))
             salt, digest = hash_password(password)
-            admin = 1 if want_admin else 0
             ex("INSERT INTO users(username,pass_hash,salt,is_admin,quota_mb,created_at) VALUES(?,?,?,?,?,?)",
-               (username, digest, salt, admin, quota_mb, now_ts()))
+               (username, digest, salt, 0, quota_mb, now_ts()))
             return self.send_json({"ok": True})
 
         m = re.match(r"^/api/users/(\d+)/delete$", path)
@@ -2383,36 +2554,22 @@ class Handler(BaseHTTPRequestHandler):
                 "不限" if quota_mb == 0 else "%d MB" % quota_mb), "warn")
             return self.send_json({"ok": True, "quota_mb": quota_mb})
 
-        # 升级为管理员：仅第一管理员，需输入自己的登录密码确认
-        m = re.match(r"^/api/users/(\d+)/promote$", path)
-        if m and u["is_admin"]:
-            if not is_owner_user(u):
-                return self.send_error_json(403, "仅第一管理员可设置管理员")
+        # 管理员重置某个账号的登录密码（不动文件、不动配额）
+        m = re.match(r"^/api/users/(\d+)/password$", path)
+        if m:
+            if not to_int(u["is_admin"], 0):
+                return self.send_error_json(403, "仅管理员可操作")
             target = q1("SELECT * FROM users WHERE id=?", (to_int(m.group(1), 0),))
             if not target:
                 return self.send_error_json(404, "用户不存在")
-            if to_int(target["is_admin"], 0):
-                return self.send_error_json(400, "该账号已是管理员")
-            if not verify_password(str(self.read_json().get("confirm") or ""), u["salt"], u["pass_hash"]):
-                return self.send_error_json(403, "密码确认失败")
-            ex("UPDATE users SET is_admin=1 WHERE id=?", (target["id"],))
-            log("升级管理员：%s（操作者 %s）" % (target["username"], u["username"]), "warn")
-            return self.send_json({"ok": True})
-
-        # 降级为普通用户：仅第一管理员，免密码（账号文件与配额全保留）
-        m = re.match(r"^/api/users/(\d+)/demote$", path)
-        if m and u["is_admin"]:
-            if not is_owner_user(u):
-                return self.send_error_json(403, "仅第一管理员可调整管理员")
-            target = q1("SELECT * FROM users WHERE id=?", (to_int(m.group(1), 0),))
-            if not target:
-                return self.send_error_json(404, "用户不存在")
-            if is_owner_user(target):
-                return self.send_error_json(403, "第一管理员身份不可变更")
-            if not to_int(target["is_admin"], 0):
-                return self.send_error_json(400, "该账号不是管理员")
-            ex("UPDATE users SET is_admin=0 WHERE id=?", (target["id"],))
-            log("降级管理员：%s（操作者 %s）" % (target["username"], u["username"]), "warn")
+            if is_owner_user(target) and target["id"] != u["id"]:
+                return self.send_error_json(403, "不能重置管理员的密码")
+            new_pw = str(self.read_json().get("password") or "")
+            if len(new_pw) < 6:
+                return self.send_error_json(400, "密码至少 6 位")
+            salt, digest = hash_password(new_pw)
+            ex("UPDATE users SET salt=?, pass_hash=? WHERE id=?", (salt, digest, target["id"]))
+            log("重置密码：%s（操作者 %s）" % (target["username"], u["username"]), "warn")
             return self.send_json({"ok": True})
 
         # 上传前的整批预检：按当前用户目录实际占用 + 本批总大小判断（配额 0 = 不限）
@@ -2431,28 +2588,33 @@ class Handler(BaseHTTPRequestHandler):
                                    "free_bytes": (max(0, limit - used) if limit > 0 else None)})
 
         if path == "/api/settings":
-            if not u["is_admin"]:
-                return self.send_error_json(403, "仅管理员可操作")
+            # 保存设置对所有登录用户开放，按项限权：
+            #   加速源 -> 人人可改（填错再改回直连即可，不动数据）
+            #   换存储目录 -> 仅第一管理员（会整体搬移所有账号的文件）
+            #   全局默认项（记住时长/公网提醒）-> 仅管理员
+            _own = is_owner_user(u)
+            _adm = bool(to_int(u["is_admin"], 0))
             body = self.read_json()
+            if "storage_root" in body and not _own:
+                return self.send_error_json(403, "仅第一管理员可更改文件存储目录")
             patch = {}
-            for key in ("session_hours", "temp_session_hours", "cleanup_days",
-                        "cleanup_max_mb", "cleanup_interval_hours", "max_upload_mb"):
-                if key in body:
-                    v = to_int(body[key], -1)
-                    if v < 0:
-                        return self.send_error_json(400, "%s 必须是非负整数" % key)
-                    # 记住密码时长只允许四档，防止绕过前端写 0（长期）或超大值
-                    if key == "session_hours" and v not in (5, 24, 72, 168):
-                        return self.send_error_json(
-                            400, "记住密码有效期只能是 5 小时 / 24 小时 / 3 天 / 7 天")
-                    patch[key] = str(v)
-            if "lan_guard" in body:
-                patch["lan_guard"] = "1" if body["lan_guard"] else "0"
-            if "thumb_keep" in body:
-                patch["thumb_keep"] = "1" if body["thumb_keep"] else "0"
-                if not body["thumb_keep"]:
-                    wipe_thumbs()        # 关掉就把已存的模糊小图一起清掉
+            # 清理类参数已改为每用户独立（/api/me/prefs），全局设置不再接收
+            if _adm:
+                for key in ("session_hours", "temp_session_hours"):
+                    if key in body:
+                        v = to_int(body[key], -1)
+                        if v < 0:
+                            return self.send_error_json(400, "%s 必须是非负整数" % key)
+                        # 记住密码时长只允许四档，防止绕过前端写 0（长期）或超大值
+                        if key == "session_hours" and v not in (5, 24, 72, 168):
+                            return self.send_error_json(
+                                400, "记住密码有效期只能是 5 小时 / 24 小时 / 3 天 / 7 天")
+                        patch[key] = str(v)
+                if "lan_guard" in body:
+                    patch["lan_guard"] = "1" if body["lan_guard"] else "0"
             if "update_mirrors" in body:
+                if not _adm:
+                    return self.send_error_json(403, "加速源仅管理员可改")
                 raw = str(body["update_mirrors"] or "")
                 for line in re.split(r"[\n,，;；]", raw):
                     p = line.strip()
@@ -2520,8 +2682,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/cleanup":
-            if not u["is_admin"]:
-                return self.send_error_json(403, "仅管理员可操作")
+            # 放开给所有登录用户：作用域已限定 only_username=操作者自己，
+            # 普通用户立即清理只清自己账号的文件；清理规则参数（全局）仍仅管理员可改
             body = self.read_json()
             n = do_cleanup(days=body.get("days"), max_mb=body.get("max_mb"),
                            only_username=u["username"])   # 只清操作者自己的文件
@@ -2529,8 +2691,7 @@ class Handler(BaseHTTPRequestHandler):
 
         # 一键清除全部文件（管理员 + 密码），保留账号与设置
         if path == "/api/storage/clear":
-            if not u["is_admin"]:
-                return self.send_error_json(403, "仅管理员可操作")
+            # 「清空文件」入口已挪到偏好设置，人人可用；只删自己名下文件，且必须验本人口令
             body = self.read_json()
             if not verify_password(str(body.get("password") or ""), u["salt"], u["pass_hash"]):
                 return self.send_error_json(403, "密码不正确，未清除任何文件")
@@ -2559,7 +2720,10 @@ class Handler(BaseHTTPRequestHandler):
         label = "web"
         total = to_int(self.headers.get("Content-Length"), 0)
         cfg = settings()
-        max_bytes = to_int(cfg.get("max_upload_mb"), 500) * 1024 * 1024
+        # 单文件上限按用户自己的偏好（0 = 不限）；老用户无偏好时回落全局值
+        _up_mb = to_int(user_prefs_row(u["username"])["max_upload_mb"],
+                        to_int(cfg.get("max_upload_mb"), 500))
+        max_bytes = _up_mb * 1024 * 1024
         if max_bytes > 0 and total > max_bytes:
             return self.send_error_json(413, "文件超过 %d MB 上限" % (max_bytes // (1024 * 1024)))
 
@@ -2607,7 +2771,8 @@ class Handler(BaseHTTPRequestHandler):
                (u["id"], dev, label, fid, name, written, mime, now_ts()))
             mid = q1("SELECT max(id) mid FROM messages WHERE user_id=?", (u["id"],))["mid"]
             if (mime or "").startswith("image/"):
-                threading.Thread(target=make_thumb, args=(os.path.join(folder, final), fid),
+                threading.Thread(target=make_thumb,
+                                 args=(os.path.join(folder, final), fid, u["username"]),
                                  daemon=True).start()
             return self.send_json({"ok": True, "id": fid, "message_id": mid,
                                    "size": written, "name": name})

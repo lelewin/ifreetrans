@@ -23,8 +23,8 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件传输助手</title>
-<link rel="stylesheet" href="style.css?v=1.0.63">
-<link rel="icon" href="icon.png?v=1.0.63" type="image/png">
+<link rel="stylesheet" href="style.css?v=1.0.70">
+<link rel="icon" href="icon.png?v=1.0.70" type="image/png">
 </head>
 <body>
 <!-- 全屏背景层：壁纸铺在顶栏 / 输入框 / 聊天区底下，玻璃才有东西可磨 -->
@@ -34,7 +34,7 @@
 <div id="authScreen" class="auth-wrap">
   <div class="auth-card">
     <div class="auth-logo">
-      <img src="icon.png?v=1.0.63" alt="" width="56" height="56">
+      <img src="icon.png?v=1.0.70" alt="" width="56" height="56">
     </div>
     <h1 id="authTitle">文件传输助手</h1>
     <p class="auth-sub" id="authSub">登录你的账号，收发只属于你的文件</p>
@@ -87,7 +87,7 @@
     </div>
     <div class="brand">
       <span class="brand-ico">
-        <img src="icon.png?v=1.0.63" alt="" width="32" height="32">
+        <img src="icon.png?v=1.0.70" alt="" width="32" height="32">
       </span>
       <span class="brand-name">文件传输助手</span>
     </div>
@@ -298,7 +298,7 @@
               <div class="avatar-row" id="avatarBlock"></div>
               <div class="ps-id">
                 <span class="ps-name" id="profileName">—</span>
-                <span class="badge" id="profileRole" hidden></span>
+                <span class="role-tag user" id="profileRole" hidden></span>
                 <button type="button" class="ps-pen" id="btnRenameInline" title="修改用户名">
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                 </button>
@@ -308,7 +308,6 @@
             <div class="ps-row2" id="mySpaceCard"></div>
           </div>
           <input type="file" id="avatarInput" accept="image/*" hidden>
-          <hr class="sep">
           <div class="sec fold-row"><h3>账号管理</h3><span class="desc" id="accountDesc">创建、重置、删除账号</span>
             <button class="btn btn-sm sec-fold" id="btnAcctFold" type="button">展开 ▾</button>
           </div>
@@ -334,7 +333,7 @@
               <div class="grp-list hidden" id="grpAdminList"></div>
             </div>
             <div id="grpUserWrap" hidden>
-              <div class="user-group">普通用户</div>
+              <div class="user-group">用户</div>
               <div class="grp-bar" id="grpUserBar" type="button"></div>
               <div class="grp-list hidden" id="grpUserList"></div>
             </div>
@@ -344,9 +343,9 @@
       </div>
 
       <div class="panel" id="panelClean">
-        <div class="panel-head"><h2>偏好设置</h2><div class="desc">记住密码、安全提醒与自动清理，一起保存</div></div>
+        <div class="panel-head"><h2>偏好设置</h2></div>
         <div class="panel-body">
-          <div class="sec fold-row"><h3>访问与安全</h3>
+          <div class="sec fold-row" id="secAccessRow"><h3>访问与安全</h3><button class="hint-toggle" type="button" data-help-btn="access" title="说明">i</button>
             <button class="btn btn-sm sec-fold" id="btnSecAccess" type="button">展开 ▾</button>
           </div>
           <div id="secAccessFields" class="hidden">
@@ -359,12 +358,12 @@
                 <option value="168">7 天</option>
               </select></label>
           </div>
-          <p class="hint">勾选「记住密码」后免登录的时长；到期后需重新登录，本机记住的密码会自动回填，不想用了可在登录页点「清除密码」。不勾选时关闭浏览器即需重新登录。</p>
+          <p class="hint" data-help="access">勾选「记住密码」后免登录的时长；到期后需重新登录，本机记住的密码会自动回填，不想用了可在登录页点「清除密码」。不勾选时关闭浏览器即需重新登录。</p>
           <label class="switch-row"><input type="checkbox" id="setLanGuard"> 非局域网访问时弹安全提醒</label>
-          <p class="hint">局域网内访问不受打扰；从公网访问时提醒你确认令牌与 HTTPS。</p>
+          <p class="hint" data-help="access">局域网内访问不受打扰；从公网访问时提醒你确认令牌与 HTTPS。</p>
           </div>
 
-          <div class="sec fold-row"><h3>定期清理</h3>
+          <div class="sec fold-row"><h3>定期清理</h3><button class="hint-toggle" type="button" data-help-btn="clean" title="说明">i</button>
             <button class="btn btn-sm sec-fold" id="btnCleanFold" type="button">展开 ▾</button>
           </div>
           <div id="cleanFields" class="hidden">
@@ -375,39 +374,44 @@
               <label class="field"><span>单文件上限(MB)</span><input class="input" id="setMaxUp" type="number" min="0" placeholder="500"></label>
             </div>
             <label class="switch-row"><input type="checkbox" id="setThumbKeep"> 已清理的图片保留模糊小图</label>
-            <p class="hint" style="margin-top:0">原图删掉后，聊天里还留一张 320px 的小图，看得出是什么画面但读不出文字、认不出细节，且不能下载或另存；保留 30 天后自动删除。</p>
-            <p class="hint" style="margin-top:0">按天数或总容量，谁先到按谁裁；0 表示不限。清理按账号隔离：每个用户只清自己的文件，不影响其他账号。</p>
+            <p class="hint" data-help="clean" style="margin-top:0">原图删掉后，聊天里还留一张 320px 的小图，看得出是什么画面但读不出文字、认不出细节，且不能下载或另存；保留 30 天后自动删除。</p>
+            <p class="hint" data-help="clean" style="margin-top:0">按天数或总容量，谁先到按谁裁；0 表示不限。规则按账号各自独立：每人只清自己的文件，不影响其他账号，随时可改。</p>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-save-all" type="button">保存设置</button>
+              <button class="btn btn-danger" id="btnCleanNow">立即清理</button>
+            </div>
           </div>
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btnSaveSettings">保存设置</button>
-            <button class="btn btn-danger" id="btnCleanNow">立即清理</button>
+
+          <div class="sec fold-row"><h3>空间管理</h3><button class="hint-toggle" type="button" data-help-btn="space" title="说明">i</button>
+            <button class="btn btn-sm sec-fold" id="btnSpaceFold" type="button">展开 ▾</button>
           </div>
-          <div class="usage" id="usageBox"></div>
+          <div id="spaceFields" class="hidden">
+            <div class="storage-stat" id="storageStat" style="margin-top:0"></div>
+            <p class="hint" data-help="space">「导出文字」把对话框里可见的文字（1000 字符内）合并成一个 txt 文件下载到本地，方便存档或搜索。</p>
+            <p class="hint" data-help="space">「清空文件」会永久删除当前账号的全部文件（账号与设置保留），需输入当前账号密码确认。</p>
+            <div class="btn-row">
+              <button class="btn" id="btnSweepText" type="button">导出文字</button>
+              <button class="btn btn-danger" id="btnPurgeAll" type="button">清空文件</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="panel" id="panelStorage">
-        <div class="panel-head"><h2>存储设置</h2><div class="desc">所有文件保存在服务端；每个账号按用户名单独建子目录</div></div>
+        <div class="panel-head"><h2>存储设置</h2></div>
         <div class="panel-body">
-          <div class="sec fold-row"><h3>存储目录</h3>
+          <div class="sec fold-row"><h3>存储目录</h3><button class="hint-toggle" type="button" data-help-btn="storage" title="说明">i</button>
             <button class="btn btn-sm sec-fold" id="btnStorageFold" type="button">展开 ▾</button>
           </div>
           <div id="storageFields" class="hidden">
-            <div class="field-row">
+            <div class="field-row" id="storagePathRow">
               <label class="field grow"><input class="input" id="setStorage" placeholder="当前保存在：读取中…" autocomplete="off" spellcheck="false"></label>
               <button class="btn" id="btnSaveStorage">切换并搬移</button>
             </div>
-            <p class="hint">灰字就是现在实际保存的位置。要换到别的磁盘或共享文件夹，在这里填新的绝对路径再点「切换并搬移」，各账号的子目录会整体搬过去；留空表示保持不动。</p>
-            <div class="storage-stat" id="storageStat"></div>
-            <div class="btn-row">
-              <button class="btn" id="btnSweepText">一键整理文字</button>
-              <button class="btn btn-danger" id="btnPurgeAll">一键清除文件</button>
-            </div>
-            <p class="hint">1. 一键整理文字，会将对话框里可见文字（1000 字符内）合并成一个 txt 文件并下载本地。</p>
-            <p class="hint">2. 一键清除会永久删除当前账号的全部文件（账号与设置保留），需输入当前账号密码确认。</p>
+            <p class="hint" data-help="storage" id="storagePathHint">灰字就是现在实际保存的位置。要换到别的磁盘或共享文件夹，在这里填新的绝对路径再点「切换并搬移」，各账号的子目录会整体搬过去；留空表示保持不动。</p>
           </div>
 
-          <div class="sec fold-row"><h3>备份与恢复</h3><span class="desc">换机器、重装前先导一份</span>
+          <div class="sec fold-row" id="secBackupRow"><h3>备份与恢复</h3><button class="hint-toggle" type="button" data-help-btn="backup" title="说明">i</button><span class="desc">换机器、重装前先导一份</span>
             <button class="btn btn-sm sec-fold" id="btnBackupFold" type="button">展开 ▾</button>
           </div>
           <div id="backupFields" class="hidden">
@@ -416,7 +420,7 @@
               <button class="btn" id="btnBackupImport" type="button">恢复备份</button>
               <input type="file" id="fileBackup" accept=".zip,application/zip" class="hidden">
             </div>
-            <p class="hint">备份包含账号、聊天记录、文件清单和全部设置（<b>不含文件本体</b>，文件请直接备份上面的存储目录）。恢复会覆盖当前数据，恢复前自动把旧库留成 app.db.bak-时间，确认没问题后再手动删。</p>
+            <p class="hint" data-help="backup">备份包含账号、聊天记录、文件清单和全部设置（<b>不含文件本体</b>，文件请直接备份上面的存储目录）。恢复会覆盖当前数据，恢复前自动把旧库留成 app.db.bak-时间，确认没问题后再手动删。</p>
           </div>
         </div>
       </div>
@@ -432,7 +436,7 @@
           </div>
           <div class="about-status" id="aboutStatus">点击「检查更新」查看是否有新版本。</div>
           <div class="about-notes hidden" id="aboutNotes"></div>
-          <p class="hint">更新在后台下载、校验后装到覆盖层，装好自动重启服务（PID 不变），聊天记录和文件都不会丢。</p>
+          <p class="hint" id="aboutHint">更新在后台下载、校验后装到覆盖层，装好自动重启服务（PID 不变），聊天记录和文件都不会丢。</p>
         </div>
       </div>
 
@@ -475,7 +479,7 @@
     </div>
     <div class="modal-body">
       <label class="field"><span>用户名</span><input class="input" id="newUser" placeholder="至少 2 字，不含空格 / . \"></label>
-      <label class="field"><span>初始密码</span><input class="input" id="newPass" type="password" placeholder="至少 6 位"></label>
+      <label class="field"><span>初始密码</span><input class="input" id="newPass" type="password" placeholder="至少 6 位" autocomplete="new-password"></label>
       <label class="switch-row" id="newAdminRow"><input type="checkbox" id="newAdmin"> 设为管理员</label>
       <label class="field"><span>空间配额（GB，0 = 不限）</span><input class="input" id="newQuota" type="number" min="0" placeholder="150"></label>
       <p class="hint" id="newQuotaHint">普通用户默认 150 GB；勾选「设为管理员」自动改为 500 GB，均可手改</p>
@@ -504,10 +508,14 @@
       <label class="field"><span>空间配额（GB，0 = 不限）</span><input class="input" id="opQuota" type="number" min="0" placeholder="0"></label>
       <div class="btn-row" style="margin-top:6px;">
         <button class="btn btn-primary" id="opQuotaSave" type="button">保存配额</button>
-        <button class="btn" id="opPromote" type="button">设为管理员</button>
-        <button class="btn" id="opDemote" type="button">降为普通用户</button>
       </div>
       <p class="hint" id="opHint">改小配额不删已有文件，只拒绝新上传；删到限额下自动恢复</p>
+      <hr class="sep">
+      <label class="field"><span>重置登录密码</span>
+        <input class="input" id="opNewPass" type="text" autocomplete="off" spellcheck="false" placeholder="至少 6 位，填好后点右边按钮"></label>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="btn" id="opReset" type="button">重置密码</button>
+      </div>
       <hr class="sep">
       <div class="btn-row">
         <button class="btn btn-danger" id="opDelete" type="button">删除账号</button>
@@ -610,7 +618,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=1.0.63"></script>
+<script src="app.js?v=1.0.70"></script>
 </body>
 </html>
 
