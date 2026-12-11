@@ -23,8 +23,8 @@
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>文件传输助手</title>
-<link rel="stylesheet" href="style.css?v=1.0.70">
-<link rel="icon" href="icon.png?v=1.0.70" type="image/png">
+<link rel="stylesheet" href="style.css?v=1.0.73">
+<link rel="icon" href="icon.png?v=1.0.73" type="image/png">
 </head>
 <body>
 <!-- 全屏背景层：壁纸铺在顶栏 / 输入框 / 聊天区底下，玻璃才有东西可磨 -->
@@ -34,7 +34,7 @@
 <div id="authScreen" class="auth-wrap">
   <div class="auth-card">
     <div class="auth-logo">
-      <img src="icon.png?v=1.0.70" alt="" width="56" height="56">
+      <img src="icon.png?v=1.0.73" alt="" width="56" height="56">
     </div>
     <h1 id="authTitle">文件传输助手</h1>
     <p class="auth-sub" id="authSub">登录你的账号，收发只属于你的文件</p>
@@ -87,7 +87,7 @@
     </div>
     <div class="brand">
       <span class="brand-ico">
-        <img src="icon.png?v=1.0.70" alt="" width="32" height="32">
+        <img src="icon.png?v=1.0.73" alt="" width="32" height="32">
       </span>
       <span class="brand-name">文件传输助手</span>
     </div>
@@ -500,28 +500,30 @@
       <button class="modal-x" id="userOpClose" type="button" title="关闭">×</button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
-        <b id="opName" style="font-size:14px;">—</b>
+      <div class="op-userline">
+        <b class="op-name" id="opName">—</b>
         <span class="badge" id="opRole" style="display:none;"></span>
+        <span class="op-stat" id="opStat">—</span>
       </div>
-      <p class="hint" id="opStat">—</p>
       <label class="field"><span>空间配额（GB，0 = 不限）</span><input class="input" id="opQuota" type="number" min="0" placeholder="0"></label>
-      <div class="btn-row" style="margin-top:6px;">
+      <div class="btn-row">
         <button class="btn btn-primary" id="opQuotaSave" type="button">保存配额</button>
+        <button class="hint-toggle" id="opQuotaHelp" type="button" data-help-btn="opQuota" title="说明">i</button>
       </div>
-      <p class="hint" id="opHint">改小配额不删已有文件，只拒绝新上传；删到限额下自动恢复</p>
+      <p class="hint" data-help="opQuota">改小配额不删已有文件，只拒绝新上传；删到限额下自动恢复。</p>
       <hr class="sep">
-      <label class="field"><span>重置登录密码</span>
-        <input class="input" id="opNewPass" type="text" autocomplete="off" spellcheck="false" placeholder="至少 6 位，填好后点右边按钮"></label>
-      <div class="btn-row" style="margin-top:6px;">
+      <div class="field">
+        <span>重置登录密码</span>
+        <input class="input" id="opNewPass" type="password" autocomplete="new-password" spellcheck="false" placeholder="至少 6 位">
+        <input class="input" id="opNewPass2" type="password" autocomplete="new-password" spellcheck="false" placeholder="再输入一次">
+        <p class="field-err hidden" id="opPassErr">两次密码不一致</p>
+      </div>
+      <div class="btn-row">
         <button class="btn" id="opReset" type="button">重置密码</button>
       </div>
-      <hr class="sep">
-      <div class="btn-row">
-        <button class="btn btn-danger" id="opDelete" type="button">删除账号</button>
-      </div>
     </div>
-    <div class="modal-foot">
+    <div class="modal-foot split">
+      <button class="btn btn-danger" id="opDelete" type="button">删除账号</button>
       <button class="btn" id="userOpCancel" type="button">关闭</button>
     </div>
   </div>
@@ -618,7 +620,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=1.0.70"></script>
+<script src="app.js?v=1.0.73"></script>
 </body>
 </html>
 

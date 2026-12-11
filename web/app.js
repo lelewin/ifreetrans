@@ -2552,12 +2552,21 @@ function openUserOp(u) {
   $('opName').textContent = u.username;
   var roleTxt = u.is_owner ? '第一管理员' : (u.is_admin ? '管理员' : '普通用户');
   $('opRole').textContent = roleTxt; $('opRole').style.display = '';
-  $('opStat').textContent = u.count + ' 个文件 · 已用 ' + fmtSize(u.size) +
-    (u.is_owner ? ' · 身份不可变更' : '');
+  $('opStat').textContent = u.count + ' 个文件 · 已用 ' + fmtSize(u.size);
   $('opQuota').value = u.quota_mb > 0 ? Math.round(u.quota_mb / 102.4) / 10 : 0;
-  var np = $('opNewPass');
+  var np = $('opNewPass'), np2 = $('opNewPass2');
   if (np) np.value = '';
+  if (np2) np2.value = '';
+  $('opPassErr').classList.add('hidden');
   $('userOpModal').classList.remove('hidden');
+}
+/* 两次密码比对：不一致就在框下方出红字，按钮始终可点 */
+function opPassCheck() {
+  var a = ($('opNewPass').value || '').trim();
+  var b = ($('opNewPass2').value || '').trim();
+  var bad = b.length > 0 && a !== b;
+  $('opPassErr').classList.toggle('hidden', !bad);
+  return bad;
 }
 function closeUserOp() { $('userOpModal').classList.add('hidden'); }
 function loadMySpace() {
@@ -3330,10 +3339,16 @@ function bind() {
       })
       .catch(function (e) { toast(e.message); });
   };
+  $('opNewPass').oninput = opPassCheck;
+  $('opNewPass2').oninput = opPassCheck;
   $('opReset').onclick = function () {
     var u = state.opUser; if (!u) return;
     var pw = ($('opNewPass').value || '').trim();
+    var pw2 = ($('opNewPass2').value || '').trim();
+    if (!pw) { toast('先填新密码'); return; }
     if (pw.length < 6) { toast('新密码至少 6 位'); return; }
+    if (pw !== pw2) { $('opPassErr').classList.remove('hidden'); toast('两次密码不一致'); return; }
+    $('opPassErr').classList.add('hidden');
     askDialog({
       title: '重置密码',
       text: '把「' + u.username + '」的登录密码改掉？他下次登录要用新密码，旧密码立即失效。',
